@@ -7,8 +7,15 @@ using App = sunfleck::App;
 using PM = sunfleck::PropertyModel;
 struct Table
 {
+    struct RowModel
+    {
+        Args cells;
+        PM model;
+        RowModel(App &, const Row &);
+        void update(const Row &);
+    };
     App &app;
-    std::vector<std::unique_ptr<PM>> models, retired;
+    std::vector<std::unique_ptr<RowModel>> models, retired;
     PM source;
     Rows rows;
     std::set<S> picked;
@@ -18,6 +25,7 @@ struct Table
         source.enableTextCollection();
     }
     void update(Rows);
+    void reconcile(const Rows &);
     void select(S key, bool add);
     Row *current();
 };
@@ -35,7 +43,7 @@ struct Desktop
     uint64_t runtimeLogVersion = 0;
     S logSearch;
     bool logErrors = false;
-    bool followApp = true, followContainer = true;
+    bool followApp = true, followContainer = true, followProject = true;
     void act_followApp()
     {
         invoke("followApp");
@@ -43,6 +51,10 @@ struct Desktop
     void act_followContainer()
     {
         invoke("followContainer");
+    }
+    void act_followProject()
+    {
+        invoke("followProject");
     }
     void followLogs();
     void renderStats();
@@ -73,6 +85,7 @@ struct Desktop
     size_t resourceCount = 0;
     bool readingProjects = false;
     void projectLayout();
+    void appendProjectOutput(const S &message);
     void projectRows();
     void projectSelect(S key);
     void projectAction(S op);

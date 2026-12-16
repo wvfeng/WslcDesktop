@@ -49,6 +49,8 @@ void Desktop::followLogs()
         node("appLogScroll").scrollTo(0, end);
     if (tab == "logs" && followContainer)
         node("containerScroll").scrollTo(0, end);
+    if (kind == 6 && projectJob == "logs" && followProject)
+        node("projectScroll").scrollTo(0, end);
 }
 void Desktop::renderLog()
 {

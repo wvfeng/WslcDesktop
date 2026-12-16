@@ -422,10 +422,10 @@ static int run(bool test, bool capture, bool smoke)
         auto baseline = modelCount();
         for (int i = 0; i < 35; ++i)
         {
-            vm.post([&] {
+            vm.post([&, i] {
                 Rows rows;
                 for (int n = 0; n < 16; ++n)
-                    rows.push_back({std::to_string(n), {}, {}, {std::to_string(n)}});
+                    rows.push_back({std::to_string(i * 16 + n), {}, {}, {std::to_string(n)}});
                 vm.projectTable.update(std::move(rows));
             });
             page->poll(0);
@@ -836,6 +836,38 @@ static int run(bool test, bool capture, bool smoke)
             for (auto event : {UI_POINTER_DOWN, UI_POINTER_UP})
                 ui_host_pointer(app.nativeHandle(), event, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
         };
+        // Exercise the project log toggle while other project actions are disabled.
+        vm.actions = true;
+        vm.projectJob = "logs";
+        vm.projectLayout();
+        S projectLines;
+        for (int i = 0; i < 100; ++i)
+            projectLines += "[web] Request " + std::to_string(i) + "\n";
+        vm.appendProjectOutput(projectLines);
+        paint("project-follow");
+        auto projectEnd = offset("projectScroll");
+        if (projectEnd < 100 || !vm.node("followProject").value())
+            return 78;
+        press("followProject");
+        paint("project-follow-off");
+        vm.node("projectScroll").scrollTo(0, 42);
+        vm.appendProjectOutput("[redis] Ready\n[web] Connected\n");
+        paint("project-reading");
+        if (vm.followProject || std::abs(offset("projectScroll") - 42) > 1 ||
+            !vm.node("projectInfo").text().ends_with("[web] Connected\n"))
+            return 79;
+        press("followProject");
+        paint("project-resumed");
+        if (!vm.followProject || offset("projectScroll") <= projectEnd)
+            return 80;
+        vm.actions = false;
+        vm.projectJob.clear();
+        vm.projectOutput.clear();
+        vm.projectLayout();
+        paint("project-summary");
+        if (vm.node("followProject").propertyValue(UI_PROPERTY_VISIBILITY).integer != UI_COLLAPSED ||
+            offset("projectScroll") != 0)
+            return 81;
         press("cp_up");
         paint("modal-deploy");
         auto coversClient = [&](int width, int height) {
@@ -887,12 +919,88 @@ static int run(bool test, bool capture, bool smoke)
             return 42;
         vm.projectSelect(demo.paths.front());
         vm.action("containers");
+        // Inspect the very first frame, before decorateRows can mask native DataGrid selection.
+        auto main = vm.node("main");
+        auto rowColor = [&](uint32_t index) -> uint32_t {
+            uint32_t width = 0, height = 0;
+            auto pixels = ui_app_pixels(app.nativeHandle(), &width, &height);
+            auto point = main.child(UI_VISUAL_TREE, index).toWindow({12, 14});
+            if (!pixels || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height)
+                return 0;
+            auto rgb = pixels + 4 * (size_t(point.y) * width + size_t(point.x));
+            return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+        };
+        auto firstFrame = [&] {
+            page->poll(0);
+            vm.afterPoll();
+            return rowColor(0) == 0xf7f9fb;
+        };
+        if (!firstFrame())
+            return 70;
         paint("back-containers");
         if (vm.kind != 0 || vm.list.rows.size() != 2)
             return 43;
+        auto groupId = main.child(UI_VISUAL_TREE, 0).debugId();
+        auto groupItem = vm.list.source.item(0);
+        auto serviceId = main.child(UI_VISUAL_TREE, 1).debugId();
+        auto key = vm.cache[0].front().key;
+        vm.hoverRow = serviceId;
+        vm.decorateRows();
+        vm.post([&] {
+            vm.stats[key] = {{"CPUPerc", "7.25%"}, {"MemUsage", "26 MiB"}};
+            vm.display();
+        });
+        if (!firstFrame() || main.child(UI_VISUAL_TREE, 0).debugId() != groupId ||
+            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || rowColor(1) != 0xe1effe)
+            return 71;
+        auto cells = main.child(UI_VISUAL_TREE, 1).child(UI_VISUAL_TREE, 0);
+        if (cells.child(UI_VISUAL_TREE, 4).text() != "7.25%" ||
+            cells.child(UI_VISUAL_TREE, 5).text() != "26 MiB")
+            return 72;
+        vm.hoverRow = 0;
+        vm.list.select(key, false);
+        vm.decorateRows();
+        auto reordered = vm.list.rows;
+        std::swap(reordered[0], reordered[1]);
+        reordered.insert(reordered.begin(), {"temporary", {}, {}, {"temporary"}});
+        vm.list.update(std::move(reordered));
+        // Growing the viewport can recycle the last visual. Its collection identity must survive.
+        if (!firstFrame() || vm.list.source.item(2) != groupItem || rowColor(1) != 0xcde6ff ||
+            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.list.focus != key)
+            return 73;
+        vm.display();
+        if (!firstFrame() || vm.list.source.item(0) != groupItem || rowColor(1) != 0xcde6ff ||
+            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.list.focus != key)
+            return 74;
         vm.select(false, "group:web-stack", false, false, false);
         if (vm.list.rows.size() != 1 || vm.list.current())
             return 44;
+        vm.config["theme"] = 2;
+        vm.translate();
+        Rows many;
+        for (int i = 0; i < 80; ++i)
+            many.push_back({std::to_string(i), {}, {}, {std::to_string(i)}});
+        vm.list.update(many);
+        page->poll(0);
+        vm.afterPoll();
+        if (rowColor(0) != 0x2d2d2d)
+            return 75;
+        auto origin = main.toWindow({50, 80});
+        ui_host_scroll(app.nativeHandle(), int(origin.x), int(origin.y), 340);
+        paint("scrolled");
+        auto visible = main.child(UI_VISUAL_TREE, 2);
+        auto visibleId = visible.debugId();
+        auto visibleY = visible.toWindow({}).y;
+        if (visible.text() == "2")
+            return 76;
+        many.at(std::stoul(visible.text())).cells[0] = "updated";
+        vm.list.update(std::move(many));
+        page->poll(0);
+        vm.afterPoll();
+        visible = main.child(UI_VISUAL_TREE, 2);
+        if (visible.debugId() != visibleId || visible.toWindow({}).y != visibleY ||
+            visible.child(UI_VISUAL_TREE, 0).child(UI_VISUAL_TREE, 1).text() != "updated")
+            return 77;
         return 0;
     }
     EnumThreadWindows(

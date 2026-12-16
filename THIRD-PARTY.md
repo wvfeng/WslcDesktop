@@ -1,10 +1,8 @@
 # 第三方软件
 
-以下组件的许可原文已内嵌到 WslcDesktop.exe，可在「设置 → 第三方许可」中查看。
-
 | 组件 | 用途 | 资源名 |
 |---|---|---|
-| Sunfleck 1.0.1 | C++ 静态 UI 框架、Fleck | SUNFLECK_MIT |
+| Sunfleck 1.0.2 | C++ 静态 UI 框架、Fleck | SUNFLECK_MIT |
 | nlohmann/json 3.12.0 | JSON 解析 | JSON_MIT |
 | yaml-cpp 0.9.0 | Compose YAML 解析 | YAML_MIT |
 | libarchive 3.8.7 | TAR 快照 | ARCHIVE_COPY |

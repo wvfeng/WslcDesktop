@@ -2,38 +2,118 @@
 #include <sunfleck/dock.hpp>
 #include <shlwapi.h>
 #include "App/Resources.h"
+#include <format>
+#include <map>
+
+static bool numericSize(const Row &row)
+{
+    return row.raw.contains("dir") && row.cells.size() > 2 && !row.cells[2].empty();
+}
+
+static bool sameBinding(const Row &a, const Row &b)
+{
+    return a.key == b.key && a.cells.size() == b.cells.size() && numericSize(a) == numericSize(b) &&
+           field(a.raw, "glyph") == field(b.raw, "glyph");
+}
+
+Table::RowModel::RowModel(App &app, const Row &row) : cells(row.cells), model(app)
+{
+    model.property("mark", [] { return S{}; });
+    for (size_t i = 0; i < cells.size(); ++i)
+        if (i == 2 && numericSize(row))
+            model.property("c2", [this] { return int64_t(std::stoll(cells[2])); });
+        else
+            model.property(("c" + std::to_string(i)).c_str(), [this, i] { return cells[i]; });
+    if (row.raw.contains("glyph"))
+        model.property("symbol", [glyph = field(row.raw, "glyph")] { return glyph; });
+}
+
+void Table::RowModel::update(const Row &row)
+{
+    for (size_t i = 0; i < cells.size(); ++i)
+        if (cells[i] != row.cells[i])
+        {
+            cells[i] = row.cells[i];
+            model.notify("c" + std::to_string(i));
+        }
+}
+
+void Table::reconcile(const Rows &next)
+{
+    // Match each old binding at most once. Moving a range preserves its SDK item identities.
+    std::multimap<std::string_view, size_t> available;
+    for (size_t i = 0; i < rows.size(); ++i)
+        available.emplace(rows[i].key, i);
+    std::vector<RowModel *> target(next.size());
+    for (size_t i = 0; i < next.size(); ++i)
+    {
+        auto it = available.find(next[i].key);
+        if (it != available.end() && sameBinding(rows[it->second], next[i]))
+        {
+            target[i] = models[it->second].get();
+            available.erase(it);
+        }
+    }
+
+    // Build the requested prefix, batching adjacent inserts and moves. Unmatched rows end up last.
+    for (size_t i = 0; i < next.size();)
+    {
+        if (target[i])
+        {
+            size_t from = i;
+            while (models[from].get() != target[i])
+                ++from;
+            size_t count = 1;
+            while (i + count < next.size() && from + count < models.size() &&
+                   models[from + count].get() == target[i + count])
+                ++count;
+            if (from != i)
+            {
+                source.moveItems(uint32_t(from), uint32_t(count), uint32_t(i));
+                std::rotate(models.begin() + i, models.begin() + from, models.begin() + from + count);
+            }
+            i += count;
+            continue;
+        }
+        const auto start = i;
+        std::vector<std::unique_ptr<RowModel>> added;
+        std::vector<const char *> labels;
+        std::vector<ui_model *> contexts;
+        while (i < next.size() && !target[i])
+        {
+            added.push_back(std::make_unique<RowModel>(app, next[i]));
+            labels.push_back(next[i].key.c_str());
+            contexts.push_back(added.back()->model.nativeHandle());
+            ++i;
+        }
+        source.spliceModels(uint32_t(start), 0, labels, contexts);
+        models.insert(models.begin() + start, std::make_move_iterator(added.begin()),
+                      std::make_move_iterator(added.end()));
+    }
+    if (models.size() > next.size())
+    {
+        source.spliceModels(uint32_t(next.size()), uint32_t(models.size() - next.size()), {}, {});
+        // The SDK still owns visual bindings until the App::post dispatch has finished.
+        while (models.size() > next.size())
+        {
+            retired.push_back(std::move(models.back()));
+            models.pop_back();
+        }
+    }
+}
+
 void Table::update(Rows next)
 {
-    std::set<S> keys;
-    for (auto &r : next)
-        keys.insert(r.key);
-    std::erase_if(picked, [&](const S &k) { return !keys.contains(k); });
-    if (!picked.contains(focus))
-        focus = picked.empty() ? "" : *picked.begin();
-    std::vector<std::unique_ptr<PM>> fresh;
-    std::vector<const char *> labels;
-    std::vector<ui_model *> contexts;
-    for (auto &r : next)
+    if (!std::ranges::equal(rows, next, sameBinding))
     {
-        auto model = std::make_unique<PM>(app);
-        model->property("mark", [] { return S{}; });
-        for (size_t i = 0; i < r.cells.size(); ++i)
-            if (i == 2 && r.raw.contains("dir") && !r.cells[2].empty())
-                model->property("c2", [size = std::stoll(r.cells[i])] { return int64_t(size); });
-            else
-                model->property(("c" + std::to_string(i)).c_str(), [value = r.cells[i]] { return value; });
-        if (r.raw.contains("glyph"))
-            model->property("symbol", [glyph = field(r.raw, "glyph")] { return glyph; });
-        labels.push_back(r.key.c_str());
-        contexts.push_back(model->nativeHandle());
-        fresh.push_back(std::move(model));
+        reconcile(next);
+        std::erase_if(picked,
+                      [&](const S &key) { return std::ranges::find(next, key, &Row::key) == next.end(); });
+        if (!picked.contains(focus))
+            focus = picked.empty() ? "" : *picked.begin();
     }
-    source.spliceModels(0, source.itemCount(), labels, contexts);
-    models.swap(fresh);
-    // ui_model_destroy refuses destruction while App::post callbacks are dispatched.
-    // Keep the C++ property callbacks alive until the owning poll has returned.
-    for (auto &model : fresh)
-        retired.push_back(std::move(model));
+    for (size_t i = 0; i < next.size(); ++i)
+        models[i]->update(next[i]);
     rows.swap(next);
 }
 void Table::select(S key, bool add)
@@ -274,7 +354,7 @@ void Desktop::appearance(bool dark)
     }
     for (auto id : {"filter", "path", "find", "previewFind", "prune", "all", "pause", "timestamps", "copy",
                     "copyPreview", "logSearch", "logErrors", "logClear", "modalCancel", "modalRename",
-                    "modalSkip", "followApp", "followContainer", "copyStats"})
+                    "modalSkip", "followApp", "followContainer", "followProject", "copyStats"})
         sunfleck::detail::check(
             ui_node_set_theme_color(node(id).nativeHandle(), UI_THEME_DIVIDER, dark ? 0x667382 : 0xbfcbd7));
 }
@@ -323,6 +403,11 @@ static void selectionBar(App &app, sunfleck::Node canvas, uint32_t index, double
         bar.setPropertyValue(UI_PROPERTY_BACKGROUND, fill);
 }
 
+static uint32_t rowFill(bool dark)
+{
+    return dark ? 0x2d2d2d : 0xf7f9fb;
+}
+
 // A separate glyph column keeps display decoration outside names and sort keys.
 void Desktop::decorateRows()
 {
@@ -341,7 +426,7 @@ void Desktop::decorateRows()
             auto &picked = kind == 6 ? projectTable.picked : file ? files.picked : list.picked;
             const bool selected = picked.contains(item.text());
             const bool hover = hoverRow && item.debugId() == hoverRow;
-            auto background = selected ? (darkUI ? 0x274969 : 0xcde6ff) : (darkUI ? 0x2d2d2d : 0xf7f9fb);
+            auto background = selected ? (darkUI ? 0x274969 : 0xcde6ff) : rowFill(darkUI);
             if (hover)
                 background = selected ? (darkUI ? 0x315d82 : 0xb8dbff) : (darkUI ? 0x374656 : 0xe1effe);
             ui_node_set_theme_color(item.nativeHandle(), UI_THEME_SELECTED, background);
@@ -386,9 +471,25 @@ void Desktop::translate()
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
     int theme = config.value("theme", 0);
     const bool dark = theme == 2 || (!theme && !light);
-    // Keep the inset on the shell only so overlays reach the client edges.
-    sunfleck::loadTheme(app, S("<Theme Base='Fluent2' Compact='true' Dark='") + (dark ? "true" : "false") +
-                                 "'><Resource Key='window_padding' Value='0'/></Theme>");
+    // DataGrid realizes and paints new items inside poll(), before decorateRows can reach them.
+    // Give both native states the same initial fill. Keep Fluent 2 colors on the static controls.
+    sunfleck::loadTheme(
+        app,
+        std::format(
+            "<Theme Base='Fluent2' Compact='true' Dark='{0}'><Resource Key='window_padding' Value='0'/>"
+            "<Resource Key='control' Value='#{1:06x}'/><Resource Key='selected' Value='#{1:06x}'/></Theme>",
+            dark, rowFill(dark)));
+    auto restoreControls = [&](auto &self, sunfleck::Node control) -> void {
+        auto handle = control.nativeHandle();
+        uint64_t identity = 0;
+        if (ui_node_get_item_identity(handle, &identity) == UI_OK && identity)
+            return;
+        ui_node_set_theme_color(handle, UI_THEME_CONTROL, dark ? 0x303030 : 0xf5f5f5);
+        ui_node_set_theme_color(handle, UI_THEME_SELECTED, dark ? 0x294762 : 0xcde5fb);
+        for (uint32_t i = 0; i < control.childCount(UI_VISUAL_TREE); ++i)
+            self(self, control.child(UI_VISUAL_TREE, i));
+    };
+    restoreControls(restoreControls, app.fleckRoot());
     appearance(dark);
     for (auto id :
          split("start stop restart terminal tag inspect kill remove overview logs files stats refresh prune "
@@ -404,8 +505,10 @@ void Desktop::translate()
     text("logErrors", t("logErrors"));
     text("followApp", t("autoScroll"));
     text("followContainer", t("autoScroll"));
+    text("followProject", t("autoScroll"));
     node("followApp").setValue(followApp);
     node("followContainer").setValue(followContainer);
+    node("followProject").setValue(followProject);
     text("logHint", t("logHint"));
     for (auto id : {"netLabel", "diskLabel", "pidLabel"})
         text(id, t(id));
@@ -865,9 +968,9 @@ void Desktop::action(S id)
 {
     if (modal())
         return;
-    if (id == "followApp" || id == "followContainer")
+    if (id == "followApp" || id == "followContainer" || id == "followProject")
     {
-        auto &follow = id == "followApp" ? followApp : followContainer;
+        auto &follow = id == "followApp" ? followApp : id == "followProject" ? followProject : followContainer;
         follow = !follow;
         node(id).setValue(follow);
         followLogs();

@@ -27,6 +27,7 @@ void Desktop::projectLayout()
     text("primaryGlyph", "\ue8e5");
     enable("primary", !busy);
     enable("profileInput", !busy);
+    show("followProject", projectJob == "logs");
     text("profileLabel", "Profiles");
     text("projectHint", t("projectTip"));
     text("projectEmpty", t("projectEmpty"));
@@ -319,10 +320,26 @@ void Desktop::projectAction(S op)
     }
     runProject(op, *p);
 }
+void Desktop::appendProjectOutput(const S &message)
+{
+    projectOutput += message;
+    if (projectOutput.size() > 32000)
+    {
+        auto i = projectOutput.find('\n', projectOutput.size() - 24000);
+        projectOutput.erase(0, i + 1);
+    }
+    if (kind == 6)
+    {
+        text("projectInfo", projectOutput);
+        if (projectJob == "logs")
+            followLogs();
+    }
+}
 void Desktop::runProject(S op, compose::Project project)
 {
     actions = true;
     projectJob = op;
+    node("projectScroll").scrollTo(0, 0);
     notice(t("busy"));
     projectOutput = t("cp_" + op) + "  ·  " + project.name + "\n";
     S context = "[Compose " + project.name + " / " + op + "]   ";
@@ -330,8 +347,8 @@ void Desktop::runProject(S op, compose::Project project)
     layout();
     auto finish = [this, context](S message) {
         actions = false;
+        appendProjectOutput("\n" + (message.empty() ? t("completed") : error(message)));
         projectJob.clear();
-        projectOutput += "\n" + (message.empty() ? t("completed") : error(message));
         layout();
         refresh(true, 0);
         if (kind > 0 && kind < 4)
@@ -354,16 +371,7 @@ void Desktop::runProject(S op, compose::Project project)
                                     &compose::Service::hash))
                 throw std::runtime_error("@composeReload");
             compose::execute(cli, now, op, stop, [this](S msg) {
-                post([this, msg = std::move(msg)] {
-                    projectOutput += msg + "\n";
-                    if (projectOutput.size() > 32000)
-                    {
-                        auto i = projectOutput.find('\n', projectOutput.size() - 24000);
-                        projectOutput.erase(0, i + 1);
-                    }
-                    if (kind == 6)
-                        text("projectInfo", projectOutput);
-                });
+                post([this, msg = std::move(msg)] { appendProjectOutput(msg + "\n"); });
             });
             post([finish] { finish(""); });
         },

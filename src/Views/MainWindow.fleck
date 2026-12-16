@@ -350,11 +350,12 @@
             <ToggleButton Id="cp_validate" Command="{Binding act_cp_validate}" CommandMode="Sync" Text="validate"/>
             <ToggleButton Id="cp_override" Command="{Binding act_cp_override}" CommandMode="Sync" Text="override"/>
             <ToggleButton Id="cp_forget" Command="{Binding act_cp_forget}" CommandMode="Sync" Text="forget"/>
+            <ToggleButton Id="followProject" Visibility="Collapsed" Command="{Binding act_followProject}" CommandMode="Sync" Text="Auto-scroll"/>
             <ToggleButton Id="cp_copy" Command="{Binding act_cp_copy}" CommandMode="Sync" Text="copy"/>
             </Flex>
           </Grid>
           <Border Id="projectInfoBox" Grid.Row="3" BorderThickness="1" Padding="10">
-            <ScrollView><TextBlock Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap"/></ScrollView>
+            <ScrollView Id="projectScroll"><TextBlock Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap"/></ScrollView>
           </Border>
           <TextBlock Id="projectHint" Grid.Row="4"/>
         </Grid>
