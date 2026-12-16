@@ -1,0 +1,1 @@
+#define IDI_WSLC_DESKTOP 101

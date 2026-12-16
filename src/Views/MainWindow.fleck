@@ -1,0 +1,504 @@
+<Window xmlns="urn:sunfleck:v1" Model="Desktop" Title="WSLC Desktop" Width="1280" Height="800" CornerMode="Adaptive">
+  <Grid Spacing="0">
+  <Grid Id="shell" ColumnDefinitions="176,*" Spacing="6" Margin="16">
+    <Grid RowDefinitions="*,100" Spacing="6">
+      <Grid Spacing="0">
+        <Border Id="navCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+          <Button Id="collapse" Height="40" VerticalAlignment="Top" Command="{Binding act_collapse}" CommandMode="Sync" Content="WSLC Desktop" />
+        </Border>
+        <Grid Id="collapseBox" Margin="9,9,9,0" Height="40" VerticalAlignment="Top" IsHitTestVisible="false">
+          <TextBlock Id="collapseGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+        <StackPanel Margin="9,57,9,9" Spacing="6">
+            <Grid Id="projectsBox" Height="40" Width="156" Spacing="0">
+              <ToggleButton Id="projects" Command="{Binding act_projects}" CommandMode="Sync" Text="Projects"/>
+              <TextBlock Id="projectsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+            </Grid>
+            <Grid Id="containersBox" Height="40" Width="156" Spacing="0">
+              <ToggleButton Id="containers" Command="{Binding act_containers}" CommandMode="Sync" Text="containers" />
+              <TextBlock Id="containersGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+            </Grid>
+            <Grid Id="imagesBox" Height="40" Width="156" Spacing="0">
+              <ToggleButton Id="images" Command="{Binding act_images}" CommandMode="Sync" Text="images" />
+              <TextBlock Id="imagesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+            </Grid>
+            <Grid Id="volumesBox" Height="40" Width="156" Spacing="0">
+              <ToggleButton Id="volumes" Command="{Binding act_volumes}" CommandMode="Sync" Text="volumes" />
+              <TextBlock Id="volumesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+            </Grid>
+            <Grid Id="networksBox" Height="40" Width="156" Spacing="0">
+              <ToggleButton Id="networks" Command="{Binding act_networks}" CommandMode="Sync" Text="networks" />
+              <TextBlock Id="networksGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+            </Grid>
+        </StackPanel>
+      </Grid>
+      <Border Id="navTools" Grid.Row="1" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+        <Grid RowDefinitions="38,38" Spacing="6">
+          <Grid Id="appLogsBox" Spacing="0">
+            <ToggleButton Id="appLogs" Command="{Binding act_appLogs}" CommandMode="Sync" Text="appLogs"/>
+            <TextBlock Id="appLogsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+          </Grid>
+          <Grid Id="settingsBox" Grid.Row="1" Spacing="0">
+            <ToggleButton Id="settings" Command="{Binding act_settings}" CommandMode="Sync" Text="settings"/>
+            <TextBlock Id="settingsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+    <Grid Grid.Column="1" RowDefinitions="58,*,38" Spacing="6">
+      <Grid Spacing="0">
+        <Border Id="headerCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+          <Button Id="refresh" Width="116" HorizontalAlignment="Right" Command="{Binding act_refresh}" CommandMode="Sync" Content="Refresh"/>
+        </Border>
+        <Grid ColumnDefinitions="*,140" Margin="9,9,133,9" Spacing="8">
+          <TextBlock Id="title" Height="36" VerticalAlignment="Center" FontSize="22" FontWeight="Bold"/>
+          <Grid Id="projectSearchBox" HorizontalAlignment="Right" Width="290" ColumnDefinitions="64,*" Spacing="4">
+            <TextBlock Id="projectSearchLabel" Height="28" VerticalAlignment="Center"/>
+            <TextBox Id="projectSearch" Grid.Column="1"/>
+          </Grid>
+          <Grid Id="primaryBox" Grid.Column="1" Spacing="0">
+            <Button Id="primary" Command="{Binding act_primary}" CommandMode="Sync" Content="Run"/>
+            <TextBlock Id="primaryGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+          </Grid>
+        </Grid>
+        <Grid Id="refreshBox" Width="116" HorizontalAlignment="Right" Margin="0,9,9,9" IsHitTestVisible="false">
+          <TextBlock Id="refreshGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+      </Grid>
+      <Grid Grid.Row="1" Id="workspace" RowDefinitions="*,8,Auto" Spacing="0">
+        <Border Id="top" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+          <Grid RowDefinitions="34,34,*,30" Spacing="6">
+            <Grid ColumnDefinitions="68,*,170,120" Spacing="6">
+              <TextBlock Id="searchLabel" Height="26" VerticalAlignment="Center"/>
+              <TextBox Id="filter" Grid.Column="1"/>
+              <ToggleButton Id="all" Command="{Binding act_all}" CommandMode="Sync" Text="all" Grid.Column="2"/>
+              <ToggleButton Id="prune" Command="{Binding act_prune}" CommandMode="Sync" Text="prune" Grid.Column="3"/>
+            </Grid>
+            <Flex Grid.Row="1" Spacing="5">
+              <Grid Id="startBox" Spacing="0">
+                <ToggleButton Id="start" Command="{Binding act_start}" CommandMode="Sync" Text="start" />
+                <TextBlock Id="startGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="stopBox" Spacing="0">
+                <ToggleButton Id="stop" Command="{Binding act_stop}" CommandMode="Sync" Text="stop" />
+                <TextBlock Id="stopGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="restartBox" Spacing="0">
+                <ToggleButton Id="restart" Command="{Binding act_restart}" CommandMode="Sync" Text="restart" />
+                <TextBlock Id="restartGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="terminalBox" Spacing="0">
+                <ToggleButton Id="terminal" Command="{Binding act_terminal}" CommandMode="Sync" Text="terminal" />
+                <TextBlock Id="terminalGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="tagBox" Spacing="0">
+                <ToggleButton Id="tag" Command="{Binding act_tag}" CommandMode="Sync" Text="tag" />
+                <TextBlock Id="tagGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="inspectBox" Spacing="0">
+                <ToggleButton Id="inspect" Command="{Binding act_inspect}" CommandMode="Sync" Text="inspect" />
+                <TextBlock Id="inspectGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="killBox" Spacing="0">
+                <ToggleButton Id="kill" Command="{Binding act_kill}" CommandMode="Sync" Text="kill" />
+                <TextBlock Id="killGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="removeBox" Spacing="0">
+                <ToggleButton Id="remove" Command="{Binding act_remove}" CommandMode="Sync" Text="remove" />
+                <TextBlock Id="removeGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+            </Flex>
+            <Grid Grid.Row="2" Spacing="0">
+              <Border Id="mainFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
+                <Border Id="mainHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+              </Border>
+              <Grid Spacing="0" Margin="5">
+                <DataGrid Id="main"/>
+                <Canvas Id="mainBars" Margin="0,28,0,0" ClipToBounds="true" IsHitTestVisible="false"/>
+                <Border Id="mainRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+              </Grid>
+            </Grid>
+            <TextBlock Id="count" Grid.Row="3" Height="30" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <Grid Id="splitter" Grid.Row="1" Spacing="0">
+          <Border Id="grip" CornerRadius="2" Background="#AEBACC" Height="4" Width="44" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <Border Id="detail" Grid.Row="2" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+          <Grid RowDefinitions="34,*" Spacing="8">
+            <Flex Spacing="4">
+              <Grid Id="overviewBox" Spacing="0">
+                <ToggleButton Id="overview" Command="{Binding act_overview}" CommandMode="Sync" Text="overview" />
+                <TextBlock Id="overviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="logsBox" Spacing="0">
+                <ToggleButton Id="logs" Command="{Binding act_logs}" CommandMode="Sync" Text="logs" />
+                <TextBlock Id="logsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="filesBox" Spacing="0">
+                <ToggleButton Id="files" Command="{Binding act_files}" CommandMode="Sync" Text="files" />
+                <TextBlock Id="filesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="statsBox" Spacing="0">
+                <ToggleButton Id="stats" Command="{Binding act_stats}" CommandMode="Sync" Text="stats" />
+                <TextBlock Id="statsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="rawBox" Spacing="0">
+                <ToggleButton Id="raw" Command="{Binding act_raw}" CommandMode="Sync" Text="raw" />
+                <TextBlock Id="rawGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+              </Grid>
+              <Grid Id="maxBox" Width="44" Weight="0" Spacing="0">
+                <ToggleButton Id="max" Command="{Binding act_max}" CommandMode="Sync" Text=""/>
+                <TextBlock Id="maxGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="closeBox" Width="40" Weight="0" Spacing="0">
+                <ToggleButton Id="close" Command="{Binding act_close}" CommandMode="Sync" Text=""/>
+                <TextBlock Id="closeGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+              </Grid>
+            </Flex>
+            <Grid Id="statsPanel" Grid.Row="1" Spacing="0">
+              <TextBlock Id="statsState" Height="32" VerticalAlignment="Center" TextAlignment="Center"/>
+              <ScrollView Id="statsScroll">
+                <Grid Id="statsContent" Height="248" RowDefinitions="*,70,26" Spacing="7">
+                  <Grid ColumnDefinitions="*,*" Spacing="8">
+                    <Border Id="cpuCard" BorderThickness="1" Padding="10">
+                      <Grid RowDefinitions="32,*" Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Spacing="12">
+                          <TextBlock Id="cpuLabel" Text="CPU" FontWeight="Bold" VerticalAlignment="Center"/>
+                          <TextBlock Id="cpuValue" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+                          <TextBlock Id="cpuPeak" Grid.Column="2" FontSize="13" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Image Id="cpuChart" Grid.Row="1"/>
+                      </Grid>
+                    </Border>
+                    <Border Grid.Column="1" Id="memCard" BorderThickness="1" Padding="10">
+                      <Grid RowDefinitions="32,*" Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Spacing="12">
+                          <TextBlock Id="memLabel" FontWeight="Bold" VerticalAlignment="Center"/>
+                          <TextBlock Id="memValue" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+                          <TextBlock Id="memUsage" Grid.Column="2" FontSize="13" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Image Id="memChart" Grid.Row="1"/>
+                      </Grid>
+                    </Border>
+                  </Grid>
+                  <Grid Grid.Row="1" ColumnDefinitions="2*,2*,*" Spacing="8">
+                    <Border Id="netCard" BorderThickness="1" Padding="8">
+                      <Grid RowDefinitions="22,*" Spacing="1">
+                        <TextBlock Id="netLabel" FontSize="13"/>
+                        <TextBlock Id="netValue" Grid.Row="1" FontSize="17" FontWeight="Bold"/>
+                      </Grid>
+                    </Border>
+                    <Border Id="diskCard" Grid.Column="1" BorderThickness="1" Padding="8">
+                      <Grid RowDefinitions="22,*" Spacing="1">
+                        <TextBlock Id="diskLabel" FontSize="13"/>
+                        <TextBlock Id="diskValue" Grid.Row="1" FontSize="17" FontWeight="Bold"/>
+                      </Grid>
+                    </Border>
+                    <Border Id="pidCard" Grid.Column="2" BorderThickness="1" Padding="8">
+                      <Grid RowDefinitions="22,*" Spacing="1">
+                        <TextBlock Id="pidLabel" FontSize="13"/>
+                        <TextBlock Id="pidValue" Grid.Row="1" FontSize="17" FontWeight="Bold"/>
+                      </Grid>
+                    </Border>
+                  </Grid>
+                  <Grid Grid.Row="2" ColumnDefinitions="*,100" Spacing="6">
+                    <TextBlock Id="statsHint" FontSize="13" VerticalAlignment="Center"/>
+                    <ToggleButton Grid.Column="1" Id="copyStats" Command="{Binding act_copyStats}" CommandMode="Sync" Text="Copy"/>
+                  </Grid>
+                </Grid>
+              </ScrollView>
+            </Grid>
+            <Grid Id="viewer" Grid.Row="1" RowDefinitions="36,*" Spacing="6">
+              <Flex Spacing="5">
+                <TextBox Id="find"/>
+                <ToggleButton Id="pause" Command="{Binding act_pause}" CommandMode="Sync" Text="pause" />
+                <ToggleButton Id="timestamps" Command="{Binding act_timestamps}" CommandMode="Sync" Text="timestamps" />
+                <ToggleButton Id="followContainer" Command="{Binding act_followContainer}" CommandMode="Sync" Text="Auto-scroll"/>
+                <ToggleButton Id="copy" Command="{Binding act_copy}" CommandMode="Sync" Text="copy" />
+              </Flex>
+              <ScrollView Id="containerScroll" Grid.Row="1">
+                <TextBlock Id="output" FontFamily="Consolas" TextWrapping="Wrap"/>
+              </ScrollView>
+            </Grid>
+            <Grid Grid.Row="1" Id="browser" RowDefinitions="32,32,*,30,Auto" Spacing="5">
+              <Grid ColumnDefinitions="36,36,36,36,*,76,38" Spacing="4">
+                <Grid Id="backBox" Grid.Column="0" Spacing="0">
+                  <ToggleButton Id="back" Command="{Binding act_back}" CommandMode="Sync" Text=""/>
+                  <TextBlock Id="backGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                </Grid>
+                <Grid Id="forwardBox" Grid.Column="1" Spacing="0">
+                  <ToggleButton Id="forward" Command="{Binding act_forward}" CommandMode="Sync" Text=""/>
+                  <TextBlock Id="forwardGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                </Grid>
+                <Grid Id="upBox" Grid.Column="2" Spacing="0">
+                  <ToggleButton Id="up" Command="{Binding act_up}" CommandMode="Sync" Text=""/>
+                  <TextBlock Id="upGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                </Grid>
+                <Grid Id="reloadBox" Grid.Column="3" Spacing="0">
+                  <ToggleButton Id="reload" Command="{Binding act_reload}" CommandMode="Sync" Text=""/>
+                  <TextBlock Id="reloadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                </Grid>
+                <TextBox Id="path" Grid.Column="4"/>
+                <Button Id="go" Command="{Binding act_go}" CommandMode="Sync" Content="Go" Grid.Column="5"/>
+                <Grid Id="crumbBox" Grid.Column="6" Spacing="0">
+                  <ToggleButton Id="crumb" Command="{Binding act_crumb}" CommandMode="Sync" Text=""/>
+                  <TextBlock Id="crumbGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                </Grid>
+              </Grid>
+              <Flex Grid.Row="1" Spacing="4">
+                <Grid Id="openBox" Spacing="0">
+                  <ToggleButton Id="open" Command="{Binding act_open}" CommandMode="Sync" Text="open" />
+                  <TextBlock Id="openGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="uploadBox" Spacing="0">
+                  <Button Id="upload" Command="{Binding act_upload}" CommandMode="Sync" Content="upload" />
+                  <TextBlock Id="uploadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="uploadDirBox" Spacing="0">
+                  <ToggleButton Id="uploadDir" Command="{Binding act_uploadDir}" CommandMode="Sync" Text="uploadDir" />
+                  <TextBlock Id="uploadDirGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="downloadBox" Spacing="0">
+                  <ToggleButton Id="download" Command="{Binding act_download}" CommandMode="Sync" Text="download" />
+                  <TextBlock Id="downloadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="hiddenBox" Spacing="0">
+                  <ToggleButton Id="hidden" Command="{Binding act_hidden}" CommandMode="Sync" Text="hidden" />
+                  <TextBlock Id="hiddenGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="jobsBox" Spacing="0">
+                  <ToggleButton Id="jobs" Command="{Binding act_jobs}" CommandMode="Sync" Text="jobs" />
+                  <TextBlock Id="jobsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Id="cancelBox" Spacing="0">
+                  <ToggleButton Id="cancel" Command="{Binding act_cancel}" CommandMode="Sync" Text="cancel" />
+                  <TextBlock Id="cancelGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
+                </Grid>
+              </Flex>
+              <Grid Grid.Row="2" Id="fileBody" ColumnDefinitions="*,0" Spacing="4">
+                <Grid Spacing="0">
+                  <Border Id="fileFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
+                    <Border Id="fileHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+                  </Border>
+                  <Grid Spacing="0" Margin="5">
+                    <DataGrid Id="fileGrid"/>
+                    <Canvas Id="fileGridBars" Margin="0,28,0,0" ClipToBounds="true" IsHitTestVisible="false"/>
+                    <Border Id="fileRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+                  </Grid>
+                </Grid>
+                <Grid Grid.Column="1" Id="previewBox" RowDefinitions="34,*" Spacing="3">
+                  <Flex>
+                    <TextBox Id="previewFind"/>
+                    <ToggleButton Id="copyPreview" Command="{Binding act_copyPreview}" CommandMode="Sync" Text="copyPreview" />
+                    <Grid Id="expandPreviewBox" Width="38" Weight="0" Spacing="0">
+                      <ToggleButton Id="expandPreview" Command="{Binding act_expandPreview}" CommandMode="Sync" Text=""/>
+                      <TextBlock Id="expandPreviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                    </Grid>
+                    <Grid Id="hidePreviewBox" Width="38" Weight="0" Spacing="0">
+                      <ToggleButton Id="hidePreview" Command="{Binding act_hidePreview}" CommandMode="Sync" Text=""/>
+                      <TextBlock Id="hidePreviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+                    </Grid>
+                  </Flex>
+                  <ScrollView Grid.Row="1">
+                    <TextBlock Id="preview" FontFamily="Consolas" TextWrapping="Wrap"/>
+                  </ScrollView>
+                </Grid>
+              </Grid>
+              <TextBlock Grid.Row="3" Id="fileInfo"/>
+              <Grid Id="transfers" Grid.Row="4" Height="110" RowDefinitions="*,34" Spacing="4">
+                <ScrollView>
+                  <TextBlock Id="tasks" TextWrapping="Wrap"/>
+                </ScrollView>
+                <Flex Grid.Row="1">
+                  <ToggleButton Id="retry" Command="{Binding act_retry}" CommandMode="Sync" Text="retry" />
+                  <ToggleButton Id="cancelAll" Command="{Binding act_cancelAll}" CommandMode="Sync" Text="cancelAll" />
+                  <ToggleButton Id="openDir" Command="{Binding act_openDir}" CommandMode="Sync" Text="openDir" />
+                </Flex>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Id="projectCard" Grid.Row="1" CornerRadius="12" BorderBrush="#DFE3E8" BorderThickness="1" Padding="10">
+        <Grid RowDefinitions="36,*,36,*,28" Spacing="8">
+          <Flex Spacing="5">
+            <Button Id="cp_up" Command="{Binding act_cp_up}" CommandMode="Sync" Content="up"/>
+            <ToggleButton Id="cp_start" Command="{Binding act_cp_start}" CommandMode="Sync" Text="start"/>
+            <ToggleButton Id="cp_stop" Command="{Binding act_cp_stop}" CommandMode="Sync" Text="stop"/>
+            <ToggleButton Id="cp_restart" Command="{Binding act_cp_restart}" CommandMode="Sync" Text="restart"/>
+            <ToggleButton Id="cp_pull" Command="{Binding act_cp_pull}" CommandMode="Sync" Text="pull"/>
+            <ToggleButton Id="cp_build" Command="{Binding act_cp_build}" CommandMode="Sync" Text="build"/>
+            <ToggleButton Id="cp_down" Command="{Binding act_cp_down}" CommandMode="Sync" Text="down"/>
+            <ToggleButton Id="cp_logs" Command="{Binding act_cp_logs}" CommandMode="Sync" Text="logs"/>
+          </Flex>
+          <Grid Grid.Row="1" Spacing="0">
+            <Border Id="projectFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
+              <Border Id="projectHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+            </Border>
+            <Grid Spacing="0" Margin="5">
+              <DataGrid Id="projectGrid"/>
+              <Canvas Id="projectGridBars" Margin="0,28,0,0" ClipToBounds="true" IsHitTestVisible="false"/>
+              <Border Id="projectRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+              <TextBlock Id="projectEmpty" TextAlignment="Center" VerticalAlignment="Center" Height="32" IsHitTestVisible="false"/>
+            </Grid>
+          </Grid>
+          <Grid Grid.Row="2" ColumnDefinitions="80,*,4*" Spacing="6">
+            <TextBlock Id="profileLabel" VerticalAlignment="Center" Height="28"/>
+            <TextBox Id="profileInput" Grid.Column="1"/>
+            <Flex Grid.Column="2" Spacing="5">
+            <ToggleButton Id="cp_validate" Command="{Binding act_cp_validate}" CommandMode="Sync" Text="validate"/>
+            <ToggleButton Id="cp_override" Command="{Binding act_cp_override}" CommandMode="Sync" Text="override"/>
+            <ToggleButton Id="cp_forget" Command="{Binding act_cp_forget}" CommandMode="Sync" Text="forget"/>
+            <ToggleButton Id="cp_copy" Command="{Binding act_cp_copy}" CommandMode="Sync" Text="copy"/>
+            </Flex>
+          </Grid>
+          <Border Id="projectInfoBox" Grid.Row="3" BorderThickness="1" Padding="10">
+            <ScrollView><TextBlock Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap"/></ScrollView>
+          </Border>
+          <TextBlock Id="projectHint" Grid.Row="4"/>
+        </Grid>
+      </Border>
+      <Border Id="options" Grid.Row="1" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="12">
+        <Grid RowDefinitions="Auto,*">
+          <StackPanel Id="preferences" Spacing="12">
+            <Grid ColumnDefinitions="195,*">
+              <TextBlock Id="languageLabel"/>
+              <ToggleButton Id="language" Command="{Binding act_language}" CommandMode="Sync" Text="language" Grid.Column="1"/>
+            </Grid>
+            <Grid ColumnDefinitions="195,*">
+              <TextBlock Id="themeLabel"/>
+              <ToggleButton Id="theme" Command="{Binding act_theme}" CommandMode="Sync" Text="theme" Grid.Column="1"/>
+            </Grid>
+            <Grid ColumnDefinitions="195,*">
+              <TextBlock Id="autoLabel"/>
+              <ToggleButton Id="auto" Command="{Binding act_auto}" CommandMode="Sync" Text="auto" Grid.Column="1"/>
+            </Grid>
+            <Grid ColumnDefinitions="195,140,140">
+              <TextBlock Id="intervalLabel"/>
+              <TextBox Id="interval" Grid.Column="1"/>
+              <Button Id="save" Command="{Binding act_save}" CommandMode="Sync" Content="save" Grid.Column="2"/>
+            </Grid>
+            <Grid Width="195" Height="36" HorizontalAlignment="Left" Spacing="0">
+              <ToggleButton Id="licenses" Command="{Binding act_licenses}" CommandMode="Sync" Text="Licenses"/>
+              <TextBlock Id="licenseChevron" FontFamily="Segoe Fluent Icons" FontSize="13" Width="34" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
+            </Grid>
+          </StackPanel>
+          <Grid Id="runtimeLogView" Grid.Row="1" RowDefinitions="36,*,26" Spacing="10">
+            <Grid ColumnDefinitions="62,*,120,130,116" Spacing="8">
+              <TextBlock Id="logSearchLabel" VerticalAlignment="Center" Height="26"/>
+              <TextBox Id="logSearch" Grid.Column="1"/>
+              <ToggleButton Id="logErrors" Grid.Column="2" Command="{Binding act_logErrors}" CommandMode="Sync" Text="Errors"/>
+              <ToggleButton Id="followApp" Grid.Column="3" Command="{Binding act_followApp}" CommandMode="Sync" Text="Auto-scroll"/>
+              <ToggleButton Id="logClear" Grid.Column="4" Command="{Binding act_logClear}" CommandMode="Sync" Text="Clear"/>
+            </Grid>
+            <Border Id="logPanel" Grid.Row="1" BorderThickness="1" Padding="12">
+              <ScrollView Id="appLogScroll">
+                <TextBlock Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22"/>
+              </ScrollView>
+            </Border>
+            <TextBlock Id="logHint" Grid.Row="2" Height="26"/>
+          </Grid>
+          <Border Id="licensePanel" Grid.Row="1" BorderThickness="1" Padding="14" Visibility="Collapsed">
+            <ScrollView>
+              <StackPanel Spacing="12">
+                <TextBlock Id="licenseSummary" FontFamily="Consolas" TextWrapping="Wrap"/>
+                <TextBlock Id="sunfleckLicense" TextWrapping="Wrap"/>
+                <TextBlock Id="jsonLicense" TextWrapping="Wrap"/>
+                <TextBlock Id="yamlLicense" TextWrapping="Wrap"/>
+                <TextBlock Id="archiveLicense" TextWrapping="Wrap"/>
+                <TextBlock Id="zlibLicense" TextWrapping="Wrap"/>
+              </StackPanel>
+            </ScrollView>
+          </Border>
+        </Grid>
+      </Border>
+      <Border Id="form" Grid.Row="1" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="12">
+        <Grid RowDefinitions="*,65,40" Spacing="8">
+          <ScrollView>
+            <StackPanel Spacing="6">
+              <Grid Id="field0" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label0"/>
+                <TextBox Id="input0" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field1" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label1"/>
+                <TextBox Id="input1" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field2" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label2"/>
+                <TextBox Id="input2" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field3" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label3"/>
+                <TextBox Id="input3" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field4" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label4"/>
+                <TextBox Id="input4" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field5" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label5"/>
+                <TextBox Id="input5" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field6" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label6"/>
+                <TextBox Id="input6" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field7" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label7"/>
+                <TextBox Id="input7" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field8" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label8"/>
+                <TextBox Id="input8" Grid.Column="1"/>
+              </Grid>
+              <Grid Id="field9" ColumnDefinitions="162,*" Height="36">
+                <TextBlock Id="label9"/>
+                <TextBox Id="input9" Grid.Column="1"/>
+              </Grid>
+              <ToggleButton Id="rm" Command="{Binding act_rm}" CommandMode="Sync" Text="rm" />
+              <TextBlock Id="hint"/>
+            </StackPanel>
+          </ScrollView>
+          <TextBlock Grid.Row="1" Id="cmd" TextWrapping="Wrap"/>
+          <Flex Grid.Row="2">
+            <ToggleButton Id="dismiss" Command="{Binding act_dismiss}" CommandMode="Sync" Text="dismiss" />
+            <ToggleButton Id="create" Command="{Binding act_create}" CommandMode="Sync" Text="create" />
+            <Button Id="ok" Command="{Binding act_ok}" CommandMode="Sync" Content="ok" />
+          </Flex>
+        </Grid>
+      </Border>
+      <Border Id="statusCard" Grid.Row="2" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="3">
+        <Grid ColumnDefinitions="*,170" Margin="6,0,6,0">
+          <TextBlock Id="notice" Height="26" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Id="version" Height="26" VerticalAlignment="Center" TextAlignment="Right"/>
+          <Button Id="abort" Grid.Column="1" Content="Cancel" Command="{Binding act_abort}" CommandMode="Sync"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+    <Grid Id="modalLayer" Visibility="Collapsed" IsFocusScope="true" Spacing="0">
+      <Border Id="modalBackdrop" Background="#60000000"/>
+      <Border Id="modalCard" Width="508" Height="236" HorizontalAlignment="Center" VerticalAlignment="Center"
+              CornerRadius="12" BorderThickness="1" BorderBrush="#CDD4DE" Background="#FFFFFF" Padding="22">
+        <Grid Id="modalBody" RowDefinitions="32,*,0,36" Spacing="8">
+          <Grid ColumnDefinitions="26,*" Spacing="10">
+            <TextBlock Id="modalIcon" FontFamily="Segoe Fluent Icons" FontSize="22" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Id="modalTitle" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+          </Grid>
+          <ScrollView Grid.Row="1">
+            <TextBlock Id="modalMessage" TextWrapping="Wrap" FontSize="15"/>
+          </ScrollView>
+          <CheckBox Id="modalAll" Grid.Row="2" Text="Apply to all" Visibility="Collapsed"/>
+          <Grid Grid.Row="3" Id="modalButtons" HorizontalAlignment="Right" ColumnDefinitions="*,*,*,*" Spacing="8">
+            <Button Id="modalAccept" Content="OK" Command="{Binding act_modalAccept}" CommandMode="Sync"/>
+            <ToggleButton Grid.Column="1" Id="modalSkip" Text="Skip" Command="{Binding act_modalSkip}" CommandMode="Sync"/>
+            <ToggleButton Grid.Column="2" Id="modalRename" Text="Rename" Command="{Binding act_modalRename}" CommandMode="Sync"/>
+            <ToggleButton Grid.Column="3" Id="modalCancel" Text="Cancel" Command="{Binding act_modalCancel}" CommandMode="Sync"/>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

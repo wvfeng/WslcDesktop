@@ -1,0 +1,12 @@
+#include "@CMAKE_SOURCE_DIR@/resources/Icon.h"
+// Use language-neutral entries so both languages are available on every system.
+LANGUAGE 0, 0
+IDI_WSLC_DESKTOP ICON "@CMAKE_SOURCE_DIR@/resources/icons/WslcDesktop.ico"
+ZH_CN         RCDATA "@CMAKE_SOURCE_DIR@/resources/i18n/zh-CN.json"
+EN_US         RCDATA "@CMAKE_SOURCE_DIR@/resources/i18n/en-US.json"
+THIRD_PARTY   RCDATA "@CMAKE_SOURCE_DIR@/THIRD-PARTY.md"
+SUNFLECK_MIT  RCDATA "@sdk@/share/sunfleck/LICENSE"
+JSON_MIT      RCDATA "@deps@/share/nlohmann-json/copyright"
+YAML_MIT      RCDATA "@deps@/share/yaml-cpp/copyright"
+ARCHIVE_COPY  RCDATA "@deps@/share/libarchive/copyright"
+ZLIB_COPY     RCDATA "@deps@/share/zlib/copyright"

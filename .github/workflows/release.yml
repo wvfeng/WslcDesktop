@@ -1,0 +1,108 @@
+name: Release WslcDesktop
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ !github.event.deleted }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 下载并校验 Sunfleck Windows x64 SDK
+        env:
+          SDK_TAG: v1.0.2
+          SDK_SHA256: 1ab9c1f820c5b3ca2668f7cd9f7b28ea284e218200c84585b326eb3d20c49649
+        shell: pwsh
+        run: |
+          $url = "https://github.com/wvfeng/sunfleck-core/releases/download/$env:SDK_TAG/Sunfleck-SDK-windows-x64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP 'sunfleck.zip'
+          $sdk = Join-Path $env:RUNNER_TEMP 'sunfleck-sdk'
+          Invoke-WebRequest -Uri $url -OutFile $zip -MaximumRetryCount 3
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $env:SDK_SHA256) {
+            throw 'Sunfleck SDK SHA-256 mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $sdk
+          foreach ($file in 'lib/sunfleck_mt.lib', 'bin/fleckc.exe', 'lib/cmake/Sunfleck/SunfleckConfig.cmake') {
+            if (!(Test-Path -LiteralPath "$sdk/$file" -PathType Leaf)) { throw "Missing SDK file: $file" }
+          }
+          "SUNFLECK_MT_SDK=$sdk" >> $env:GITHUB_ENV
+
+      - name: 读取 vcpkg 基线
+        id: vcpkg
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          if ($baseline -notmatch '^[0-9a-f]{40}$') { throw 'Invalid vcpkg baseline' }
+          "baseline=$baseline" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v6
+        with:
+          repository: microsoft/vcpkg
+          ref: ${{ steps.vcpkg.outputs.baseline }}
+          path: out/vcpkg
+          persist-credentials: false
+
+      - name: 构建、测试并打包 Windows x64 单文件应用
+        shell: pwsh
+        run: |
+          $env:VCPKG_ROOT = (Resolve-Path out/vcpkg).Path
+          $env:PATH = "$env:VCPKG_ROOT;$env:PATH"
+          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+          if ($LASTEXITCODE) { throw 'vcpkg bootstrap failed' }
+          ./scripts/publish.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: |
+            out/publish/WslcDesktop/WslcDesktop.exe
+            out/publish/WslcDesktop-win-x64.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64
+          path: assets
+
+      - name: 发布到 GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets=(assets/WslcDesktop/WslcDesktop.exe assets/WslcDesktop-win-x64.zip)
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          if gh release view --json assets,isDraft -- "$RELEASE_TAG" > release.json; then
+            for asset in "${assets[@]}"; do
+              if ! jq -e --arg name "${asset##*/}" 'any(.assets[]; .name == $name and .state == "uploaded")' release.json > /dev/null; then
+                gh release upload --clobber -- "$RELEASE_TAG" "$asset"
+              fi
+            done
+            if jq -e '.isDraft' release.json > /dev/null; then
+              gh release edit --draft=false -- "$RELEASE_TAG"
+            fi
+          else
+            gh release create --verify-tag --generate-notes -- "$RELEASE_TAG" "${assets[@]}"
+          fi

@@ -1,0 +1,6 @@
+{
+  "name": "wslc-desktop",
+  "version": "1.0.0",
+  "builtin-baseline": "80f9bcfa455e875d9c1bf7a7c6692d7e1e481061",
+  "dependencies": ["nlohmann-json", "yaml-cpp", {"name":"libarchive","default-features":false}]
+}

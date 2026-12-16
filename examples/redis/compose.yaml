@@ -1,0 +1,19 @@
+name: redis-demo
+services:
+  redis:
+    image: redis:8.8.0
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+  ping:
+    image: redis:8.8.0
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["redis-cli", "-h", "redis", "ping"]
+volumes:
+  data:

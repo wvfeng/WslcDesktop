@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>WSLC Desktop</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0.52" y2="1">
+      <stop stop-color="#2ac3ff"/>
+      <stop offset=".47" stop-color="#087deb"/>
+      <stop offset="1" stop-color="#1546c2"/>
+    </linearGradient>
+    <linearGradient id="side" x1="1" y1="0" x2=".2" y2="1">
+      <stop stop-color="#457bff"/>
+      <stop offset=".5" stop-color="#2945ca"/>
+      <stop offset="1" stop-color="#182a91"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1=".1" x2=".85" y2=".85">
+      <stop stop-color="#82ffeb"/>
+      <stop offset=".5" stop-color="#20e3e7"/>
+      <stop offset="1" stop-color="#02abff"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#53deff"/>
+      <stop offset=".5" stop-color="#18b9ff"/>
+      <stop offset=".54" stop-color="#0788f0"/>
+      <stop offset="1" stop-color="#0962da"/>
+    </linearGradient>
+    <linearGradient id="ribs" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#76cfff"/>
+      <stop offset="1" stop-color="#658cff"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#d5ffff"/>
+      <stop offset="1" stop-color="#48deff"/>
+    </linearGradient>
+    <path id="top" d="M116 11Q128 5 140 11L228 54Q246 63 228 72L140 115Q128 121 116 115L28 72Q10 63 28 54Z"/>
+    <path id="vents" d="M159 146V198M183 134V186M207 122V174"/>
+  </defs>
+  <path fill="url(#body)" d="M19 84L128 39L237 84V181Q237 195 224 202L141 244Q128 251 115 244L32 202Q19 195 19 181Z"/>
+  <path fill="url(#side)" d="M128 89L237 84V181Q237 195 224 202L141 244Q134 247.5 128 247.5Z"/>
+  <path fill="#082989" opacity=".54" d="M19 84L128 34L237 84V96L139 144Q128 149 117 144L19 96Z"/>
+  <path fill="url(#rim)" d="M19 63H237V82Q237 88 228 93L140 136Q128 142 116 136L28 93Q19 88 19 82Z"/>
+  <use href="#top" fill="url(#edge)" transform="translate(0 2.5)"/>
+  <use href="#top" fill="url(#lid)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#vents" stroke="#102a9f" stroke-width="12" opacity=".55" transform="translate(-1 -2)"/>
+    <use href="#vents" stroke="url(#ribs)" stroke-width="10"/>
+    <path d="M44 132L66 163L44 176" stroke="#fff" stroke-width="13"/>
+    <path d="M79 193L105 206" stroke="#95ffed" stroke-width="12"/>
+  </g>
+</svg>

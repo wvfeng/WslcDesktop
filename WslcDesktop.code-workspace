@@ -1,0 +1,118 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "cmake.useCMakePresets": "always",
+    "cmake.configureOnOpen": false,
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/out/debug/compile_commands.json",
+    "files.associations": {
+      "*.fleck": "fleck"
+    },
+    "[fleck]": {
+      "editor.defaultFormatter": "sunfleck.sunfleck",
+      "editor.tabSize": 2
+    },
+    "sunfleck.serverPath": "${workspaceFolder}/../SunfleckWorkspace/devtools/out/devtools/tools/development/Sunfleck.Development.dll",
+    "search.exclude": {
+      "**/out": true
+    },
+    "files.watcherExclude": {
+      "**/out/deps/**": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-vscode.cpptools",
+      "ms-vscode.cmake-tools",
+      "sunfleck.sunfleck"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "构建 Debug",
+        "type": "process",
+        "command": "pwsh.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder}/scripts/build.ps1",
+          "debug"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "构建 Release",
+        "type": "process",
+        "command": "pwsh.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder}/scripts/build.ps1",
+          "release"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile"
+      },
+      {
+        "label": "测试 Debug",
+        "type": "process",
+        "command": "pwsh.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder}/scripts/test.ps1",
+          "debug"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile",
+        "group": {
+          "kind": "test",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "发布单文件 EXE",
+        "type": "process",
+        "command": "pwsh.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          "${workspaceFolder}/scripts/publish.ps1"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile"
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "WSLC Desktop (Debug)",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/out/debug/WslcDesktop.exe",
+        "cwd": "${workspaceFolder}/out/debug",
+        "preLaunchTask": "构建 Debug"
+      }
+    ]
+  }
+}
