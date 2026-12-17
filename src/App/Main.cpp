@@ -201,6 +201,11 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
     auto &vm = *reinterpret_cast<Desktop *>(ctx);
     try
     {
+        // TextArea handles Ctrl+C and Ctrl+A itself. Keep output fields read-only on Windows.
+        if (((msg == WM_CHAR && wp != 1 && wp != 3) || (msg == WM_KEYDOWN && wp == VK_DELETE) ||
+             msg == WM_CUT || msg == WM_PASTE || msg == WM_CLEAR || msg == WM_UNDO || msg == WM_IME_CHAR ||
+             msg == WM_IME_COMPOSITION || msg == WM_IME_STARTCOMPOSITION) && vm.resultHasFocus())
+            return 0;
         if (msg == WM_GETMINMAXINFO)
         {
             auto info = reinterpret_cast<MINMAXINFO *>(lp);
@@ -251,13 +256,26 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
         }
         if (msg == WM_SIZE && wp != SIZE_MINIMIZED)
         {
-            int logical = MulDiv(HIWORD(lp), 96, GetDpiForWindow(window));
-            vm.post([&vm, logical] { vm.fitHeight(logical); });
+            auto dpi = GetDpiForWindow(window);
+            int logicalWidth = MulDiv(LOWORD(lp), 96, dpi);
+            int logicalHeight = MulDiv(HIWORD(lp), 96, dpi);
+            vm.post([&vm, logicalWidth, logicalHeight] {
+                vm.clientWidth = logicalWidth;
+                vm.fitHeight(logicalHeight);
+                vm.updatePortWidth();
+            });
         }
         if (msg == WM_LBUTTONUP && !vm.resizing.empty())
         {
+            const bool port = vm.resizing == "width0_5";
             vm.config[vm.resizing] = std::clamp(
-                vm.widthStart + (GET_X_LPARAM(lp) - vm.resizeX) * 96. / GetDpiForWindow(window), 32., 2048.);
+                vm.widthStart + (GET_X_LPARAM(lp) - vm.resizeX) * 96. / GetDpiForWindow(window),
+                port ? 220. : 32., port ? 4096. : 2048.);
+            if (port)
+            {
+                vm.portColumnWidth = 0;
+                vm.post([&vm] { vm.updatePortWidth(); });
+            }
             vm.resizing.clear();
         }
         if (msg == WM_SETTINGCHANGE && vm.config.value("theme", 0) == 0)
@@ -412,10 +430,13 @@ static int run(bool test, bool capture, bool smoke)
         };
         vm.cache[0] = parseRows(
             0,
-            R"({"ID":"a123456789000","Names":"web","Image":"nginx:alpine","State":"running","Status":"Up 5 minutes","Ports":"8080:80"}
+            R"({"ID":"a123456789000","Names":"web","Image":"nginx:alpine","State":"running","Status":"Up 5 minutes","Ports":"127.0.0.1:8080->80/tcp"}
 {"ID":"b123456789000","Names":"redis","Image":"redis:7","State":"exited","Status":"Exited 0"})");
         vm.display();
-        vm.text("version", "wslc 3.0.5.0");
+        // The engine version is populated asynchronously after the first frame.
+        page->poll(0);
+        vm.afterPoll();
+        vm.post([&] { vm.text("version", "wslc 3.0.5.0"); });
         paint("home");
         // Repeated stats/list updates arrive via App::post, inside the SDK dispatch scope.
         auto modelCount = [&] { return Json::parse(app.debugSnapshot()).at("models").size(); };
@@ -448,6 +469,21 @@ static int run(bool test, bool capture, bool smoke)
             throw std::runtime_error(id);
         };
         auto rect = bounds("main");
+        auto portCell = [&] { return vm.node("main").child(UI_VISUAL_TREE, 0).child(UI_VISUAL_TREE, 0)
+                                     .child(UI_VISUAL_TREE, 6); };
+        auto initialPortEdge = portCell().toWindow({}).x;
+        if (portCell().text() != "127.0.0.1:8080->80/tcp" || vm.portColumnWidth < 220)
+            return 82;
+        vm.clientWidth = 1748;
+        ui_host_resize(app.nativeHandle(), 1748, 800, 96);
+        vm.updatePortWidth();
+        paint("wide-ports");
+        if (portCell().toWindow({}).x != initialPortEdge || vm.portColumnWidth <= 220)
+            return 83;
+        vm.clientWidth = 1280;
+        ui_host_resize(app.nativeHandle(), 1280, 800, 96);
+        vm.updatePortWidth();
+        paint("normal-ports");
         auto adaptive = [&](const S &id, std::array<int, 4> expected) {
             auto tree = Json::parse(app.debugSnapshot());
             for (const auto &n : tree.at("nodes"))
@@ -462,12 +498,18 @@ static int run(bool test, bool capture, bool smoke)
             !adaptive("mainHead", {3, 3, 0, 0}))
             return 63;
         auto footer = bounds("statusCard");
-        for (auto id : {"notice", "version"})
+        for (auto id : {"notice", "appVersion", "version"})
         {
             auto label = bounds(id);
             if (label[1] + label[3] != footer[1] + footer[3])
                 return 36;
         }
+        auto appVersion = bounds("appVersion"), engineVersion = bounds("version");
+        if (vm.node("appVersion").text() != "app v" WSLC_DESKTOP_VERSION ||
+            vm.node("version").text() != "wslc 3.0.5.0" || engineVersion[2] <= engineVersion[0] ||
+            appVersion[2] <= appVersion[0] || appVersion[2] > engineVersion[0] ||
+            engineVersion[2] >= footer[2])
+            return 36;
         auto checkHeader = [&](S grid, S head, S rule) {
             auto g = bounds(grid), h = bounds(head), r = bounds(rule);
             return h[0] == g[0] && h[2] == g[2] && h[1] == g[1] && r[0] == g[0] && r[2] == g[2] &&
@@ -626,6 +668,22 @@ static int run(bool test, bool capture, bool smoke)
         vm.notice(vm.t("ready"));
         vm.fileRows();
         paint("files");
+        vm.total = vm.success = 1;
+        vm.tasks = "Uploaded sample.txt\n";
+        vm.action("jobs");
+        paint("file-transfers");
+        auto closeTransfers = bounds("closeTransfers");
+        auto cancelAll = bounds("cancelAll");
+        if (closeTransfers[2] - closeTransfers[0] > 100 || cancelAll[2] - cancelAll[0] > 120)
+            return 84;
+        vm.action("closeTransfers");
+        if (vm.panel || vm.tasks.empty())
+            return 85;
+        vm.action("jobs");
+        vm.action("clearTransfers");
+        if (vm.panel || !vm.tasks.empty() || vm.total || vm.success)
+            return 86;
+        paint("files-restored");
         auto fileTree = Json::parse(app.debugSnapshot());
         std::set<S> symbols;
         for (auto &n : fileTree.at("nodes"))
@@ -868,6 +926,17 @@ static int run(bool test, bool capture, bool smoke)
         if (vm.node("followProject").propertyValue(UI_PROPERTY_VISIBILITY).integer != UI_COLLAPSED ||
             offset("projectScroll") != 0)
             return 81;
+        auto resultBounds = bounds("projectInfo");
+        const int selectionY = resultBounds[1] + 10;
+        ui_host_pointer(app.nativeHandle(), UI_POINTER_DOWN, resultBounds[0] + 8, selectionY);
+        ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, resultBounds[0] + 72, selectionY);
+        ui_host_pointer(app.nativeHandle(), UI_POINTER_UP, resultBounds[0] + 72, selectionY);
+        ui_host_text_state selection{};
+        selection.struct_size = sizeof(selection);
+        selection.version = 1;
+        if (!vm.resultHasFocus() || ui_host_text_read(app.nativeHandle(), &selection) != UI_OK ||
+            !selection.multiline || selection.selection_end <= selection.selection_start)
+            return 87;
         press("cp_up");
         paint("modal-deploy");
         auto coversClient = [&](int width, int height) {
@@ -1021,7 +1090,9 @@ static int run(bool test, bool capture, bool smoke)
     setWindowIcons(vm.hwnd, GetDpiForWindow(vm.hwnd));
     RECT client{};
     GetClientRect(vm.hwnd, &client);
+    vm.clientWidth = MulDiv(client.right, 96, GetDpiForWindow(vm.hwnd));
     vm.fitHeight(MulDiv(client.bottom, 96, GetDpiForWindow(vm.hwnd)));
+    vm.updatePortWidth();
     if (smoke && initial)
     {
         RECT actual{};

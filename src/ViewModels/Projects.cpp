@@ -52,7 +52,7 @@ void Desktop::projectLayout()
             available = false;
         enable("cp_" + op, available);
     }
-    text("projectInfo", !projectOutput.empty()   ? projectOutput
+    setResult("projectInfo", !projectOutput.empty()   ? projectOutput
                         : !current               ? t("projectHelp")
                         : current->error.empty() ? current->summary()
                                                  : current->paths.front() + "\n" + error(current->error));
@@ -330,7 +330,7 @@ void Desktop::appendProjectOutput(const S &message)
     }
     if (kind == 6)
     {
-        text("projectInfo", projectOutput);
+        setResult("projectInfo", projectOutput);
         if (projectJob == "logs")
             followLogs();
     }

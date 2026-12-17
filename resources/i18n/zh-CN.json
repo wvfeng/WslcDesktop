@@ -42,6 +42,8 @@
   "retry": "重试",
   "open": "打开",
   "openDir": "打开目标目录",
+  "clearTransfers": "清除记录",
+  "closeTransfers": "收起",
   "copy": "复制",
   "copyName": "复制名称",
   "copyPath": "复制路径",

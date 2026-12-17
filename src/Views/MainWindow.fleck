@@ -1,6 +1,6 @@
 <Window xmlns="urn:sunfleck:v1" Model="Desktop" Title="WSLC Desktop" Width="1280" Height="800" CornerMode="Adaptive">
   <Grid Spacing="0">
-  <Grid Id="shell" ColumnDefinitions="176,*" Spacing="6" Margin="16">
+  <Grid Id="shell" ColumnDefinitions="176,*" Spacing="6" Margin="16" IsFocusScope="true">
     <Grid RowDefinitions="*,100" Spacing="6">
       <Grid Spacing="0">
         <Border Id="navCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
@@ -218,7 +218,10 @@
                 <ToggleButton Id="copy" Command="{Binding act_copy}" CommandMode="Sync" Text="copy" />
               </Flex>
               <ScrollView Id="containerScroll" Grid.Row="1">
-                <TextBlock Id="output" FontFamily="Consolas" TextWrapping="Wrap"/>
+                <Grid>
+                  <TextBlock Id="outputMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap"/>
+                  <TextArea Id="output" FontFamily="Consolas" TextWrapping="Wrap"/>
+                </Grid>
               </ScrollView>
             </Grid>
             <Grid Grid.Row="1" Id="browser" RowDefinitions="32,32,*,30,Auto" Spacing="5">
@@ -301,21 +304,31 @@
                     </Grid>
                   </Flex>
                   <ScrollView Grid.Row="1">
-                    <TextBlock Id="preview" FontFamily="Consolas" TextWrapping="Wrap"/>
+                    <Grid>
+                      <TextBlock Id="previewMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap"/>
+                      <TextArea Id="preview" FontFamily="Consolas" TextWrapping="Wrap"/>
+                    </Grid>
                   </ScrollView>
                 </Grid>
               </Grid>
               <TextBlock Grid.Row="3" Id="fileInfo"/>
-              <Grid Id="transfers" Grid.Row="4" Height="110" RowDefinitions="*,34" Spacing="4">
-                <ScrollView>
-                  <TextBlock Id="tasks" TextWrapping="Wrap"/>
-                </ScrollView>
-                <Flex Grid.Row="1">
-                  <ToggleButton Id="retry" Command="{Binding act_retry}" CommandMode="Sync" Text="retry" />
-                  <ToggleButton Id="cancelAll" Command="{Binding act_cancelAll}" CommandMode="Sync" Text="cancelAll" />
-                  <ToggleButton Id="openDir" Command="{Binding act_openDir}" CommandMode="Sync" Text="openDir" />
-                </Flex>
-              </Grid>
+              <Border Id="transfers" Grid.Row="4" Height="118" Padding="5" BorderThickness="1">
+                <Grid RowDefinitions="*,28" Spacing="4">
+                  <ScrollView>
+                    <Grid>
+                      <TextBlock Id="tasksMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" TextWrapping="Wrap"/>
+                      <TextArea Id="tasks" TextWrapping="Wrap"/>
+                    </Grid>
+                  </ScrollView>
+                  <Flex Grid.Row="1" HorizontalAlignment="Right" Spacing="5">
+                    <ToggleButton Id="retry" Width="72" Weight="0" Command="{Binding act_retry}" CommandMode="Sync" Text="retry"/>
+                    <ToggleButton Id="cancelAll" Width="100" Weight="0" Command="{Binding act_cancelAll}" CommandMode="Sync" Text="cancelAll"/>
+                    <ToggleButton Id="openDir" Width="110" Weight="0" Command="{Binding act_openDir}" CommandMode="Sync" Text="openDir"/>
+                    <ToggleButton Id="clearTransfers" Width="100" Weight="0" Command="{Binding act_clearTransfers}" CommandMode="Sync" Text="clearTransfers"/>
+                    <ToggleButton Id="closeTransfers" Width="68" Weight="0" Command="{Binding act_closeTransfers}" CommandMode="Sync" Text="closeTransfers"/>
+                  </Flex>
+                </Grid>
+              </Border>
             </Grid>
           </Grid>
         </Border>
@@ -355,7 +368,12 @@
             </Flex>
           </Grid>
           <Border Id="projectInfoBox" Grid.Row="3" BorderThickness="1" Padding="10">
-            <ScrollView Id="projectScroll"><TextBlock Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap"/></ScrollView>
+            <ScrollView Id="projectScroll">
+              <Grid>
+                <TextBlock Id="projectInfoMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap"/>
+                <TextArea Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap"/>
+              </Grid>
+            </ScrollView>
           </Border>
           <TextBlock Id="projectHint" Grid.Row="4"/>
         </Grid>
@@ -395,7 +413,10 @@
             </Grid>
             <Border Id="logPanel" Grid.Row="1" BorderThickness="1" Padding="12">
               <ScrollView Id="appLogScroll">
-                <TextBlock Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22"/>
+                <Grid>
+                  <TextBlock Id="runtimeLogMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22"/>
+                  <TextArea Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22"/>
+                </Grid>
               </ScrollView>
             </Border>
             <TextBlock Id="logHint" Grid.Row="2" Height="26"/>
@@ -462,7 +483,7 @@
               <TextBlock Id="hint"/>
             </StackPanel>
           </ScrollView>
-          <TextBlock Grid.Row="1" Id="cmd" TextWrapping="Wrap"/>
+          <TextArea Grid.Row="1" Id="cmd" TextWrapping="Wrap"/>
           <Flex Grid.Row="2">
             <ToggleButton Id="dismiss" Command="{Binding act_dismiss}" CommandMode="Sync" Text="dismiss" />
             <ToggleButton Id="create" Command="{Binding act_create}" CommandMode="Sync" Text="create" />
@@ -471,10 +492,11 @@
         </Grid>
       </Border>
       <Border Id="statusCard" Grid.Row="2" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="3">
-        <Grid ColumnDefinitions="*,170" Margin="6,0,6,0">
+        <Grid ColumnDefinitions="*,Auto,100,104" Margin="6,0,6,0" Spacing="8">
           <TextBlock Id="notice" Height="26" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="1" Id="version" Height="26" VerticalAlignment="Center" TextAlignment="Right"/>
-          <Button Id="abort" Grid.Column="1" Content="Cancel" Command="{Binding act_abort}" CommandMode="Sync"/>
+          <Button Grid.Column="1" Id="abort" Width="170" Content="Cancel" Command="{Binding act_abort}" CommandMode="Sync"/>
+          <TextBlock Grid.Column="2" Id="appVersion" Height="26" VerticalAlignment="Center" TextAlignment="Right"/>
+          <TextBlock Grid.Column="3" Id="version" Height="26" VerticalAlignment="Center" TextAlignment="Right"/>
         </Grid>
       </Border>
     </Grid>

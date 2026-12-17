@@ -227,7 +227,7 @@ void Desktop::init()
                 return 0;
             },
             this);
-    for (auto id : {"projectInfo", "output", "preview", "runtimeLog", "tasks", "cmd", "licenseSummary",
+    for (auto id : {"licenseSummary",
                     "sunfleckLicense", "jsonLicense", "yamlLicense", "archiveLicense", "zlibLicense"})
         ui_host_set_text_selectable(node(id).nativeHandle(), 1);
     node("fileGrid")
@@ -252,6 +252,7 @@ void Desktop::init()
             },
             this);
     translate();
+    text("appVersion", "app v" WSLC_DESKTOP_VERSION);
     notice(t("ready"));
     cli.log.append("[INFO]   WSLC Desktop   ·   " + t("ready"));
     if (!test)
@@ -301,7 +302,7 @@ void Desktop::appearance(bool dark)
             node(id).setPropertyValue(UI_PROPERTY_CORNER_RADIUS, value);
     };
     panels("top", {"mainFrame"});
-    panels("detail", {"fileFrame", "cpuCard", "memCard", "netCard", "diskCard", "pidCard"});
+    panels("detail", {"fileFrame", "transfers", "cpuCard", "memCard", "netCard", "diskCard", "pidCard"});
     panels("projectCard", {"projectFrame", "projectInfoBox"});
     panels("options", {"licensePanel", "logPanel"});
     for (auto id : {"cpuCard", "memCard", "netCard", "diskCard", "pidCard"})
@@ -319,6 +320,17 @@ void Desktop::appearance(bool dark)
     paint("projectInfoBox", UI_PROPERTY_BORDER_BRUSH, line);
     paint("logPanel", UI_PROPERTY_BACKGROUND, dark ? 0x1e2024 : 0xf3f6fa);
     paint("logPanel", UI_PROPERTY_BORDER_BRUSH, line);
+    const uint32_t resultSurface = dark ? 0x1e2024 : 0xf3f6fa;
+    paint("transfers", UI_PROPERTY_BACKGROUND, resultSurface);
+    paint("transfers", UI_PROPERTY_BORDER_BRUSH, line);
+    for (auto id : resultIds)
+    {
+        auto result = node(id).nativeHandle();
+        std::string_view name(id);
+        uint32_t fill = name == "output" || name == "preview" || name == "cmd" ? surface : resultSurface;
+        ui_node_set_theme_color(result, UI_THEME_CONTROL, fill);
+        ui_node_set_theme_color(result, UI_THEME_DIVIDER, fill);
+    }
     paint("licensePanel", UI_PROPERTY_BACKGROUND, dark ? 0x1e2024 : 0xf3f6fa);
     paint("licensePanel", UI_PROPERTY_BORDER_BRUSH, line);
     const uint32_t heading = dark ? 0x353b43 : 0xedf2f8;
@@ -493,7 +505,8 @@ void Desktop::translate()
     appearance(dark);
     for (auto id :
          split("start stop restart terminal tag inspect kill remove overview logs files stats refresh prune "
-               "ok create upload uploadDir download cancel retry cancelAll openDir jobs open copy save go",
+               "ok create upload uploadDir download cancel retry cancelAll openDir clearTransfers closeTransfers "
+               "jobs open copy save go",
                ' '))
         text(id, t(id));
     for (auto id : {"theme", "language", "auto", "interval"})
@@ -546,7 +559,7 @@ void Desktop::columns()
                                 {"name", "driver", "scope", "mount", "used"},
                                 {"name", "driver", "scope", "ID", "IPv4", "IPv6", "created"},
                                 {"name", "type", "size", "mode", "modified", "target"}};
-    const std::vector<int> widths[] = {{144, 128, 192, 64, 86, 92, 165, 108},
+    const std::vector<int> widths[] = {{144, 128, 192, 64, 86, 220, 165, 108},
                                        {250, 130, 150, 110, 110, 220},
                                        {180, 130, 120, 300, 220},
                                        {190, 120, 105, 150, 80, 80, 230},
@@ -571,6 +584,11 @@ void Desktop::columns()
                                config.value("width" + std::to_string(page) + "_" + std::to_string(j),
                                             widths[page][j] * 1.0),
                                0});
+        if (page == 0)
+        {
+            portColumnWidth = desiredPortWidth();
+            columns[6].width = portColumnWidth;
+        }
         node(page == 4 ? "fileGrid" : "main").setGridColumns(columns.data(), (uint32_t)columns.size());
         int sort = config.value("sort" + std::to_string(page), -1);
         if (page != 0 && sort >= 0 && sort < i)
@@ -578,11 +596,37 @@ void Desktop::columns()
                 .sortColumn(sort + (page == 4 ? 2 : 1), config.value("desc" + std::to_string(page), false));
     }
 }
+double Desktop::desiredPortWidth() const
+{
+    constexpr double minimum = 220;
+    double remaining = clientWidth - (config.value("collapsed", false) ? 66 : 176) - 114;
+    const int otherWidths[] = {144, 128, 192, 64, 86, 0, 165, 108};
+    for (int i : {0, 1, 2, 3, 4, 6, 7})
+        remaining -= config.value("width0_" + std::to_string(i), double(otherWidths[i]));
+    // Allow horizontal scrolling when a row publishes more ports than fit in the viewport.
+    double content = minimum;
+    for (const auto &row : cache[0])
+        if (row.cells.size() > 5)
+            content = std::max(content, 16. + row.cells[5].size() * 8.);
+    double preferred = config.value("width0_5", remaining);
+    return std::clamp(preferred, std::min(4096., content), 4096.);
+}
+void Desktop::updatePortWidth()
+{
+    if (kind != 0)
+        return;
+    double width = desiredPortWidth();
+    if (width != portColumnWidth)
+    {
+        sunfleck::detail::check(ui_data_grid_set_column_width(node("main").nativeHandle(), 6, width));
+        portColumnWidth = width;
+    }
+}
 int Desktop::boundedHeight(int value) const
 {
     // Leave room for the toolbars, one complete data row and the selection count.
     const int available = std::max(148, clientHeight - 370);
-    const int minimum = tab == "files" ? (panel ? 356 : 246) : 148;
+    const int minimum = tab == "files" ? (panel ? 364 : 246) : 148;
     return std::clamp(value, std::min(minimum, available), available);
 }
 
@@ -641,7 +685,6 @@ void Desktop::layout()
         projectLayout();
     show("abort", actions);
     text("abort", t("cancel"));
-    show("version", !actions);
     for (auto id : {"start", "stop", "restart", "kill", "terminal"})
     {
         show(id, kind < 2 && (kind == 0 || S(id) == "start"));
@@ -829,6 +872,7 @@ void Desktop::display()
             rows.push_back(std::move(r));
     }
     list.update(std::move(rows));
+    updatePortWidth();
     auto current = list.current();
     if (!current && !tab.empty())
         detail("");
@@ -1011,6 +1055,7 @@ void Desktop::action(S id)
     if (id == "collapse")
     {
         config["collapsed"] = !config.value("collapsed", false);
+        updatePortWidth();
         layout();
         return;
     }
@@ -1239,7 +1284,19 @@ void Desktop::action(S id)
         fileRows();
     }
     if (id == "jobs")
+    {
         panel = !panel;
+        if (panel)
+            taskText();
+    }
+    if (id == "closeTransfers")
+        panel = false;
+    if (id == "clearTransfers" && !sending && pending.empty())
+    {
+        clearTransferRecords();
+        taskText();
+        panel = false;
+    }
     if (id == "hidePreview")
         previewOpen = false;
     if (id == "expandPreview")
@@ -1284,8 +1341,7 @@ void Desktop::action(S id)
         success = 0;
         pump();
     }
-    if (id == "openDir" && config.contains("downloadDir"))
-        ShellExecuteW(hwnd, L"open", wide(config.value("downloadDir", "")).c_str(), nullptr, nullptr,
-                      SW_SHOW);
+    if (id == "openDir" && !transferDownloadDir.empty())
+        ShellExecuteW(hwnd, L"open", transferDownloadDir.c_str(), nullptr, nullptr, SW_SHOW);
     layout();
 }

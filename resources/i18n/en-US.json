@@ -42,6 +42,8 @@
   "retry": "Retry",
   "open": "Open",
   "openDir": "Show folder",
+  "clearTransfers": "Clear history",
+  "closeTransfers": "Hide",
   "copy": "Copy",
   "copyName": "Copy name",
   "copyPath": "Copy path",

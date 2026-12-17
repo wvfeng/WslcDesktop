@@ -131,11 +131,7 @@ void Desktop::transfer(std::vector<fs::path> paths, bool upload)
         return;
     if (!sending)
     {
-        success = total = 0;
-        tasks.clear();
-        failed.clear();
-        policy[0].reset();
-        policy[1].reset();
+        clearTransferRecords();
     }
     if (upload)
     {
@@ -152,14 +148,26 @@ void Desktop::transfer(std::vector<fs::path> paths, bool upload)
     }
     total = success + (int)(failed.size() + pending.size()) + sending;
     panel = true;
-    maximized = true;
     layout();
     pump();
 }
+void Desktop::clearTransferRecords()
+{
+    success = total = 0;
+    tasks.clear();
+    failed.clear();
+    transferDownloadDir.clear();
+    for (auto &choice : policy)
+        choice.reset();
+}
 void Desktop::taskText()
 {
-    text("tasks", t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) + "     " +
-                      t("failed") + " " + std::to_string(failed.size()) + "\n" + tasks);
+    setResult("tasks", t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) +
+                           "     " + t("failed") + " " + std::to_string(failed.size()) + "\n" + tasks);
+    enable("retry", !sending && !failed.empty());
+    enable("cancelAll", sending || !pending.empty());
+    enable("openDir", !transferDownloadDir.empty());
+    enable("clearTransfers", !sending && pending.empty() && !tasks.empty());
 }
 void Desktop::pump()
 {
@@ -178,7 +186,11 @@ void Desktop::pump()
     auto finish = [this, task, label, previous, begin = Clock::now()](S e) {
         sending = false;
         if (e.empty())
+        {
             ++success;
+            if (!task.upload)
+                transferDownloadDir = task.local;
+        }
         else
         {
             failed.push_back(task);

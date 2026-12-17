@@ -15,7 +15,6 @@
       "editor.defaultFormatter": "sunfleck.sunfleck",
       "editor.tabSize": 2
     },
-    "sunfleck.serverPath": "${workspaceFolder}/../SunfleckWorkspace/devtools/out/devtools/tools/development/Sunfleck.Development.dll",
     "search.exclude": {
       "**/out": true
     },

@@ -151,7 +151,7 @@ struct Desktop
     S previewKey, tab, form, filter, output, previewText, findText, previewSearch;
     bool maximized = false, previewOpen = false, panel = false, removeAfter = false, logging = false,
          timeLog = false, reading = false, statsPending = false, actions = false;
-    int detailHeight = 320, resizeX = 0, clientHeight = 800;
+    int detailHeight = 320, resizeX = 0, clientHeight = 800, clientWidth = 1280;
     struct DetailDrag
     {
         int startY, startHeight;
@@ -173,6 +173,9 @@ struct Desktop
         }
     }
     double widthStart = 0;
+    double portColumnWidth = 0;
+    double desiredPortWidth() const;
+    void updatePortWidth();
     S resizing;
     std::array<Rows, 4> cache;
     std::array<RefreshCoordinator, 4> coordinators;
@@ -184,6 +187,7 @@ struct Desktop
     std::deque<Transfer> pending, failed;
     bool sending = false;
     S tasks;
+    fs::path transferDownloadDir;
     int success = 0, total = 0;
     std::optional<Choice> policy[2];
     std::map<S, Json> stats;
@@ -325,6 +329,10 @@ struct Desktop
     void transfer(std::vector<fs::path> paths, bool upload);
     void pump();
     void taskText();
+    void clearTransferRecords();
+    static constexpr std::array resultIds = {"output", "preview", "tasks", "projectInfo", "runtimeLog", "cmd"};
+    void setResult(const S &id, S value);
+    bool resultHasFocus();
     void tickView();
     void background(std::function<void(Stop)> work, Line fail = {}, std::stop_source *source = nullptr);
     void post(std::function<void()> cb)
@@ -536,6 +544,14 @@ struct Desktop
     void act_openDir()
     {
         invoke("openDir");
+    }
+    void act_clearTransfers()
+    {
+        invoke("clearTransfers");
+    }
+    void act_closeTransfers()
+    {
+        invoke("closeTransfers");
     }
     void act_language()
     {

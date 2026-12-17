@@ -8,6 +8,21 @@ void trimLog(S &text)
         text.erase(0, text.find('\n', text.size() - 400000) + 1);
 }
 } // namespace
+
+void Desktop::setResult(const S &id, S value)
+{
+    // TextArea has a fixed desired height. Size the scrollable content with a matching TextBlock.
+    text(id + "Measure", value);
+    text(id, std::move(value));
+}
+
+bool Desktop::resultHasFocus()
+{
+    if (modal())
+        return false;
+    auto focus = node("shell").logicalFocus().nativeHandle();
+    return focus && std::ranges::any_of(resultIds, [&](auto id) { return focus == node(id).nativeHandle(); });
+}
 // A burst of lines should never enqueue one App::post per line (SDK queue limit 1024).
 void Desktop::LogBuffer::push(S line)
 {
@@ -43,8 +58,8 @@ static S filtered(const S &s, const S &term)
 }
 void Desktop::followLogs()
 {
-    // ScrollView clamps the requested logical offset to its new extent during layout.
-    constexpr double end = 100000000.;
+    // ScrollView clamps the requested offset to its new extent during layout.
+    constexpr int end = 100000000;
     if (kind == 4 && followApp)
         node("appLogScroll").scrollTo(0, end);
     if (tab == "logs" && followContainer)
@@ -60,7 +75,7 @@ void Desktop::renderLog()
     auto lines = cli.log.snapshot();
     if (logErrors)
         lines = filtered(lines, "[ERROR]");
-    text("runtimeLog", filtered(lines, logSearch));
+    setResult("runtimeLog", filtered(lines, logSearch));
     followLogs();
 }
 void Desktop::tickView()
@@ -68,9 +83,9 @@ void Desktop::tickView()
     findText = node("find").text();
     previewSearch = node("previewFind").text();
     if (tab == "files")
-        text("preview", filtered(previewText, previewSearch));
+        setResult("preview", filtered(previewText, previewSearch));
     else
-        text("output", filtered(output, findText));
+        setResult("output", filtered(output, findText));
     if (tab == "logs")
         followLogs();
 }
