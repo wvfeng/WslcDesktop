@@ -12,7 +12,7 @@ void Desktop::navigate(S path, bool reload, int step)
     auto id = row->target;
     Snap snapshot = reload ? nullptr : folder.snapshot;
     reading = true;
-    text("fileInfo", t("loading"));
+    view.fileInfo.set(t("loading"));
     layout();
     background(
         [=, this](Stop stop) {
@@ -42,7 +42,7 @@ void Desktop::navigate(S path, bool reload, int step)
                     previewOpen = false;
                 }
                 folder = std::move(result);
-                text("path", folder.path);
+                view.filePath.set(folder.path);
                 fileRows();
             });
         },
@@ -50,7 +50,7 @@ void Desktop::navigate(S path, bool reload, int step)
             if (serial == navigation)
             {
                 reading = false;
-                text("fileInfo", error(e));
+                view.fileInfo.set(error(e));
                 layout();
             }
         },
@@ -78,7 +78,7 @@ void Desktop::fileRows()
         return a.raw["dir"] == b.raw["dir"] ? a.name < b.name : a.raw["dir"] > b.raw["dir"];
     });
     files.update(std::move(rows));
-    text("fileInfo", (folder.snapshot ? t("snapshot") + " " + folder.snapshot->created : t("live")) +
+    view.fileInfo.set((folder.snapshot ? t("snapshot") + " " + folder.snapshot->created : t("live")) +
                          "   ·   " + std::to_string(files.rows.size()) + " " + t("items") + "   " +
                          folder.warning);
     layout();
@@ -98,14 +98,14 @@ void Desktop::openFile()
             if (file.type == "link")
             {
                 clipboard(hwnd, file.link);
-                text("fileInfo", "→ " + file.link);
+                view.fileInfo.set("→ " + file.link);
                 return;
             }
             previewKey = file.path;
             auto token = ++previewId;
             previewOpen = true;
             previewText = t("loading");
-            text("previewFind", "");
+            view.filePreviewSearch.set("");
             tickView();
             layout();
             Folder view{folder.id, folder.path, "", {}, folder.snapshot};
@@ -162,7 +162,7 @@ void Desktop::clearTransferRecords()
 }
 void Desktop::taskText()
 {
-    setResult("tasks", t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) +
+    view.transferSummary.set(t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) +
                            "     " + t("failed") + " " + std::to_string(failed.size()) + "\n" + tasks);
     enable("retry", !sending && !failed.empty());
     enable("cancelAll", sending || !pending.empty());

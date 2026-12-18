@@ -29,7 +29,7 @@ WSLC Desktop 是 Windows 11 x64 上的容器管理工具。你可以在一个窗
 ![Compose 项目页，展示 Redis 和 Nginx 的运行状态、镜像及配置摘要](docs/screenshots/projects.png)
 
 1. 打开「项目 → 导入项目」，选择本地 `compose.yaml`、`compose.yml` 或 `docker-compose.yml`。可使用 [Redis 双服务示例](examples/redis/compose.yaml)。导入只读取配置，部署前先核对镜像、端口、挂载和构建目录。只使用可信项目。
-2. 需要叠加配置时，点「覆盖文件」按顺序添加。后续可清空覆盖列表。相对路径以第一个文件的目录为基准。分环境运行时，在 Profiles 填写逗号分隔的名称或 `*`，点击「校验配置」应用。留空仅启用未指定 Profile 的服务。修改配置后按 F5 重新载入。
+2. 需要叠加配置时，点「覆盖文件」按顺序添加。后续可清空覆盖列表。相对路径以第一个文件的目录为基准。项目列表和配置摘要会显示未启用 Profile 的服务。要将它们纳入部署，在 Profiles 填写逗号分隔的名称或 `*`，点击「校验配置」应用。留空仅启用未指定 Profile 的服务。修改配置后按 F5 重新载入。
 3. 点击「部署」按依赖顺序创建并启动。重复部署会复用未变的容器。配置或本地镜像 ID 变化时会删除并重建相应容器，其可写层会丢失。需要持久化的数据请使用命名卷或目录挂载。部署失败或取消后可能保留部分资源，修复后可重新部署。
 4. 点击项目行展开或折叠。项目页的按钮作用于选中项目，单个服务的终端、文件、详情等操作在「容器」页的项目分组中。项目日志汇总每个容器最近 120 行，默认自动滚到底部。关闭「自动滚到底部」可在继续接收日志时阅读旧记录，重新开启会跳到最新一行。点击「暂停」或「取消」可停止接收。日志可能包含应用输出的敏感内容。
 5. 「停止」保留容器。「拆除」经确认后删除该项目所有受管容器和自建网络，包括旧服务和未启用的服务，保留数据卷、镜像及外部资源。「移出列表」仅删除本机项目登记。项目路径和名称用于识别归属，移动文件或改名前建议先拆除。已有 Docker 数据需要另行迁移。
@@ -71,9 +71,9 @@ Release 直接使用 windows-x64 中的 `Sunfleck::sunfleck_mt` 和静态 MSVC �
 ./scripts/publish.ps1
 ```
 
-首次构建由 vcpkg 清单安装依赖，Release 使用 x64-windows-static，其他配置使用 x64-windows-static-md。离线构建需预先缓存依赖。Fleck 页面和 C++ 绑定由 fleckc 生成，语言包和许可通过 Windows 资源编译器嵌入。发布脚本运行 Release 测试，检查 DLL 依赖，生成 `out/publish/WslcDesktop/WslcDesktop.exe` 和只含该 EXE 的 `out/publish/WslcDesktop-win-x64.zip`，再解压到空目录运行自测。
+首次构建由 vcpkg 清单安装依赖，Release 使用 x64-windows-static，其他配置使用 x64-windows-static-md。离线构建需预先缓存依赖。`fleckc` 将主窗口和子视图编译为嵌入式页面，语言包和许可通过 Windows 资源编译器嵌入。发布脚本运行 Release 测试，检查 DLL 依赖，生成 `out/publish/WslcDesktop/WslcDesktop.exe` 和只含该 EXE 的 `out/publish/WslcDesktop-win-x64.zip`，再解压到空目录运行自测。
 
-- src/App 管理窗口、输入事件与程序生命周期。src/Views 的 Fleck 通过生成式命令绑定连接视图模型。表格适配层使用 SDK 的可视行快照和稳定业务键做命中测试，Ctrl 多选以行首主题色竖线为准。
+- `src/App` 管理窗口、输入事件与程序生命周期。`src/Views/MainWindow.fleck` 组合导航、资源工作区、项目、设置与日志、操作表单、状态栏和对话框。Fleck 中的 `view.*` 绑定对应 `ViewState.h` 的可观察属性，命令对应 `Desktop` 方法，`fleckc` 自动生成 C++ 适配，`DesktopView.cpp` 只加载生成页面并查找子视图节点。SDK 1.0.2 的 C++ 生成器只扫描窗口，因此构建时用 `scripts/expand-fleck-bindings.ps1` 展开一份仅供绑定扫描的页面；运行时仍使用独立 `UserControl` 资源。搜索框和表单输入通过双向绑定写回模型。对话框宿主的显隐也由模型绑定，关闭时收起整个宿主。表格适配层使用 SDK 的可视行快照和稳定业务键做命中测试，Ctrl 多选以行首主题色竖线为准。原生鼠标处理先用布局坐标排除表格与分隔条之外的点击，避免普通按钮触发整页调试快照；静态节点查找缓存到窗口关闭。`startup-input` 测试覆盖窗口的点击拦截、启动切页、弹窗阻止背景操作和关闭后继续切页。
 - src/ViewModels 负责页面和任务状态。每个资源类型分别维护查询序号，强制请求合并到下一次查询。空结果清空集合，查询失败保留旧数据。文件页按容器及目录请求序号丢弃过期结果。
 - src/Engine 和 src/Services 负责 CLI、TAR 和传输。IProcessRunner 是进程测试替身的注入点。可通过 WslcDesktop_WSLC_PATH 指向自定义 wslc.exe。普通列表查询超时 30 秒。
 - CTest 默认只运行离线测试。运行 `out/release/tests.exe --integration` 前需准备 busybox:1.37.0。此项会在当前默认会话创建并删除专用资源。桌面程序 `--smoke` 会实际只读查询容器和镜像后退出，需至少一个本地镜像。使用 `--test-capture` 可在工作目录输出模拟页面截图和调试信息。

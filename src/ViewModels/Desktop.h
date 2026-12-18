@@ -1,8 +1,10 @@
 #pragma once
 #include "Compose/Compose.h"
 #include "Platform/Dialogs.h"
+#include "ViewModels/ViewState.h"
 #include <sunfleck/property_model.hpp>
 #include <future>
+#include <map>
 using App = sunfleck::App;
 using PM = sunfleck::PropertyModel;
 struct Table
@@ -37,11 +39,19 @@ struct Job
 struct Desktop
 {
     App &app;
+    ViewState view;
+    // The application loads its static view tree once; repeated input/layout lookups can reuse these handles.
+    std::map<S, sunfleck::Node, std::less<>> viewNodes;
+    auto subscribePropertyChanged(sunfleck::PropertyChangedHandler handler)
+    {
+        return view.subscribe(std::move(handler));
+    }
     HWND hwnd{};
+    uint32_t hostDpi = 96;
+    double pixelScale() const { return (hwnd ? GetDpiForWindow(hwnd) : hostDpi) / 96.; }
     bool test;
     ProcessRunner cli;
     uint64_t runtimeLogVersion = 0;
-    S logSearch;
     bool logErrors = false;
     bool followApp = true, followContainer = true, followProject = true;
     void act_followApp()
@@ -73,6 +83,9 @@ struct Desktop
         invoke("logErrors");
     }
     Table list, files, projectTable;
+    ui_model *resourceItems() const { return list.source.nativeHandle(); }
+    ui_model *fileItems() const { return files.source.nativeHandle(); }
+    ui_model *projectItems() const { return projectTable.source.nativeHandle(); }
     void afterPoll()
     {
         for (auto *table : {&list, &files, &projectTable})
@@ -80,7 +93,7 @@ struct Desktop
     }
     std::vector<compose::Project> projects;
     std::set<S> folded;
-    S projectKey, projectOutput, projectJob, projectSearch;
+    S projectKey, projectOutput, projectJob;
     std::set<S> foldedContainers;
     size_t resourceCount = 0;
     bool readingProjects = false;
@@ -148,7 +161,7 @@ struct Desktop
     Json lang, config = Json::object();
     fs::path settings;
     int kind = 0;
-    S previewKey, tab, form, filter, output, previewText, findText, previewSearch;
+    S previewKey, tab, form, output, previewText;
     bool maximized = false, previewOpen = false, panel = false, removeAfter = false, logging = false,
          timeLog = false, reading = false, statsPending = false, actions = false;
     int detailHeight = 320, resizeX = 0, clientHeight = 800, clientWidth = 1280;
@@ -219,24 +232,10 @@ struct Desktop
         "cancel",      "collapse",   "primary", "refresh"};
     Desktop(App &, bool);
     ~Desktop();
-    auto node(S id)
+    sunfleck::Node node(const S &id);
+    static S iconCaption(S value)
     {
-        return app.findFleckNode(id.c_str());
-    }
-    void text(S id, S value)
-    {
-        if (iconButtons.contains(id) && !value.empty())
-            value = "\u2003\u2003" + value;
-        node(id).setText(value.c_str());
-    }
-    void show(S id, bool visible)
-    {
-        ui_binding_value v{};
-        v.kind = UI_VALUE_ENUM;
-        v.integer = visible ? UI_VISIBLE : UI_COLLAPSED;
-        node(iconButtons.contains(id) ? id + "Box" : id).setPropertyValue(UI_PROPERTY_VISIBILITY, v);
-        if (id == "refresh" || id == "collapse")
-            node(id).setPropertyValue(UI_PROPERTY_VISIBILITY, v);
+        return value.empty() ? value : "\u2003\u2003" + value;
     }
     void enable(S id, bool yes)
     {
@@ -331,7 +330,6 @@ struct Desktop
     void taskText();
     void clearTransferRecords();
     static constexpr std::array resultIds = {"output", "preview", "tasks", "projectInfo", "runtimeLog", "cmd"};
-    void setResult(const S &id, S value);
     bool resultHasFocus();
     void tickView();
     void background(std::function<void(Stop)> work, Line fail = {}, std::stop_source *source = nullptr);

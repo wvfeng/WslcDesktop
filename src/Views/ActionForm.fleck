@@ -1,0 +1,58 @@
+<UserControl xmlns="urn:sunfleck:v1" Class="ActionForm" Namespace="urn:wslc:views">
+  <Border Id="form" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="12">
+    <Grid RowDefinitions="*,65,40" Spacing="8">
+      <ScrollView>
+        <StackPanel Spacing="6">
+          <Grid Id="field0" ColumnDefinitions="162,*" Height="36">
+            <TextBlock Id="label0" Text="{Binding view.label0}"/>
+            <TextBox Id="input0" Grid.Column="1" Text="{Binding view.input0, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field1" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label1" Text="{Binding view.label1}"/>
+            <TextBox Id="input1" Grid.Column="1" Text="{Binding view.input1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field2" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label2" Text="{Binding view.label2}"/>
+            <TextBox Id="input2" Grid.Column="1" Text="{Binding view.input2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field3" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label3" Text="{Binding view.label3}"/>
+            <TextBox Id="input3" Grid.Column="1" Text="{Binding view.input3, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field4" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label4" Text="{Binding view.label4}"/>
+            <TextBox Id="input4" Grid.Column="1" Text="{Binding view.input4, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field5" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label5" Text="{Binding view.label5}"/>
+            <TextBox Id="input5" Grid.Column="1" Text="{Binding view.input5, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field6" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label6" Text="{Binding view.label6}"/>
+            <TextBox Id="input6" Grid.Column="1" Text="{Binding view.input6, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field7" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label7" Text="{Binding view.label7}"/>
+            <TextBox Id="input7" Grid.Column="1" Text="{Binding view.input7, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field8" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label8" Text="{Binding view.label8}"/>
+            <TextBox Id="input8" Grid.Column="1" Text="{Binding view.input8, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <Grid Id="field9" ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock Id="label9" Text="{Binding view.label9}"/>
+            <TextBox Id="input9" Grid.Column="1" Text="{Binding view.input9, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          </Grid>
+          <ToggleButton Id="rm" Command="{Binding act_rm}" CommandMode="Sync" Text="{Binding view.rmCaption}" Visibility="{Binding view.runFieldsVisibility}"/>
+          <TextBlock Id="hint" Text="{Binding view.hint}" Visibility="{Binding view.runFieldsVisibility}"/>
+        </StackPanel>
+      </ScrollView>
+      <TextArea Grid.Row="1" Id="cmd" TextWrapping="Wrap" Text="{Binding view.commandPreview, Mode=OneWay}"/>
+      <Flex Grid.Row="2">
+        <ToggleButton Id="dismiss" Command="{Binding act_dismiss}" CommandMode="Sync" Text="{Binding view.dismissCaption}" />
+        <ToggleButton Id="create" Command="{Binding act_create}" CommandMode="Sync" Text="{Binding view.createCaption}" Visibility="{Binding view.runFieldsVisibility}"/>
+        <Button Id="ok" Command="{Binding act_ok}" CommandMode="Sync" Content="{Binding view.okCaption}" />
+      </Flex>
+    </Grid>
+  </Border>
+</UserControl>

@@ -136,6 +136,7 @@
   "replaceAsk": "Replace the existing target?",
   "projects": "Projects",
   "profilesNeeded": "No active services. Enter profile names or * and click Validate.",
+  "profileDisabled": "Profile disabled",
   "importProject": "Import",
   "projectName": "Project / Service",
   "services": "Active / Total",

@@ -2,6 +2,14 @@
 
 namespace
 {
+void showPromptNode(Desktop &vm, const char *id, bool visible)
+{
+    ui_binding_value value{};
+    value.kind = UI_VALUE_ENUM;
+    value.integer = visible ? UI_VISIBLE : UI_COLLAPSED;
+    vm.node(id).setPropertyValue(UI_PROPERTY_VISIBILITY, value);
+}
+
 void paint(Desktop &vm, const char *id, ui_property property, uint32_t rgb)
 {
     ui_binding_value color{};
@@ -37,7 +45,7 @@ void Desktop::statusColors()
 void Desktop::notice(S msg, bool failed)
 {
     noticeFailed = failed;
-    text("notice", (failed ? "⚠  " : "") + firstLine(error(msg)));
+    view.statusMessage.set((failed ? "⚠  " : "") + firstLine(error(msg)));
     statusColors();
 }
 
@@ -54,7 +62,7 @@ void Desktop::problem(S msg, S brief, S context)
     notice(msg, true);
     // Keep arbitrary stderr, configuration and file contents out of the runtime log.
     if (context.empty())
-        context = node("title").text() + "   ·   ";
+        context = view.windowTitle.get() + "   ·   ";
     cli.log.append("[ERROR]   " + context +
                    (msg.starts_with("@") && lang.contains(msg.substr(1)) ? error(msg) : t("failed")));
     prompt({t("error"), brief.empty() ? firstLine(error(msg)) : brief, t("close"), {}});
@@ -84,10 +92,11 @@ void Desktop::presentPrompt()
     resizing.clear();
     hoverRow = 0;
     node("shell").setEnabled(false);
-    show("modalLayer", true);
-    text("modalTitle", item.title);
-    text("modalMessage", item.message);
-    text("modalIcon", ask ? "\ue7ba" : "\ue783");
+    // Apply visibility before moving keyboard focus into the prompt.
+    view.promptVisibility.set(true);
+    view.promptTitle.set(item.title);
+    view.promptMessage.set(item.message);
+    view.promptIcon.set(ask ? "\ue7ba" : "\ue783");
     paint(*this, "modalIcon", UI_PROPERTY_FOREGROUND,
           ask ? (darkUI ? 0xffcf70 : 0x975600) : (darkUI ? 0xffaaa8 : 0xb10e1c));
     node("modalCard").setHeight(files ? 270 : 236);
@@ -98,17 +107,17 @@ void Desktop::presentPrompt()
                         {UI_GRID_PIXELS, 36}},
                        {{UI_GRID_STAR, 1}});
     node("modalAll").setValue(0);
-    text("modalAll", t("applyAll"));
-    show("modalAll", files);
-    text("modalAccept", item.accept);
+    view.promptApplyAllCaption.set(t("applyAll"));
+    showPromptNode(*this, "modalAll", files);
+    view.promptAcceptCaption.set(item.accept);
     for (auto id : {"modalRename", "modalSkip", "modalCancel"})
     {
         node(id).setValue(0);
-        show(id, S(id) == "modalCancel" ? ask : files);
+        showPromptNode(*this, id, S(id) == "modalCancel" ? ask : files);
     }
-    text("modalSkip", t("skip"));
-    text("modalRename", t("rename"));
-    text("modalCancel", t("cancel"));
+    view.promptSkipCaption.set(t("skip"));
+    view.promptRenameCaption.set(t("rename"));
+    view.promptCancelCaption.set(t("cancel"));
     ui_grid_track hidden{UI_GRID_PIXELS, 0}, visible{UI_GRID_STAR, 1};
     node("modalButtons").setWidth(files ? 460 : ask ? 264 : 144);
     node("modalButtons")
@@ -128,7 +137,7 @@ void Desktop::answer(Choice choice)
         presentPrompt();
     else
     {
-        show("modalLayer", false);
+        view.promptVisibility.set(false);
         node("shell").setEnabled(true);
     }
     if (item.reply)

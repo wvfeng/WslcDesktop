@@ -4,13 +4,30 @@
 #include "ViewModels/Desktop.h"
 #include <commctrl.h>
 #include <windowsx.h>
-#include "main_page.hpp"
+#include <sunfleck/fleck_page.hpp>
+
+std::unique_ptr<sunfleck::FleckPage<Desktop>> loadDesktopView(App &app, Desktop &model);
 // DataGrid does not expose a selection model. Resolve realized item labels, not positions:
 // sorting, virtualization and scrolling can all change the index of a visible item.
 bool Desktop::click(int x, int y, bool menu)
 {
     if (modal() || (kind >= 4 && kind != 6) || !form.empty())
         return false;
+    // A debug snapshot includes every model, binding and component property.
+    // Reject ordinary buttons/inputs using arranged anchors before building that expensive table snapshot.
+    auto withinTable = [&](const char *grid, const char *footer) {
+        const auto top = node(grid).toWindow({});
+        const auto bottom = node(footer).toWindow({});
+        const auto scale = pixelScale();
+        return x >= top.x * scale && y >= top.y * scale && y < bottom.y * scale;
+    };
+    const bool tableHit = kind == 6 ? withinTable("projectGrid", "profileLabel")
+        : ((!maximized && withinTable("main", "count")) ||
+           (tab == "files" && withinTable("fileGrid", "fileInfo")));
+    if (!tableHit)
+    {
+        return false;
+    }
     auto data = Json::parse(app.debugSnapshot(), [](int depth, Json::parse_event_t event, Json &v) {
         if (event != Json::parse_event_t::key)
             return true;
@@ -138,6 +155,14 @@ bool Desktop::onSplitter(POINT pt)
 {
     if (modal() || kind >= 4 || !form.empty() || tab.empty() || maximized)
         return false;
+    const auto top = node("splitter").toWindow({});
+    const auto bottom = node("detail").toWindow({});
+    const auto scale = pixelScale();
+    const int inset = MulDiv(int(std::round((bottom.y - top.y) * scale)), 3, 8);
+    if (pt.x < top.x * scale || pt.y < top.y * scale - inset || pt.y >= bottom.y * scale + inset)
+    {
+        return false;
+    }
     if (!splitterBounds)
     {
         auto tree = Json::parse(app.debugSnapshot());
@@ -397,11 +422,11 @@ class InitialPlacement
     }
 };
 
-static int run(bool test, bool capture, bool smoke)
+static int run(bool test, bool capture, bool smoke, bool inputTest)
 {
     App app(test ? UI_SOFTWARE : UI_AUTO, test);
     Desktop vm(app, test);
-    auto page = sunfleck::generated::desktop::load(app, vm);
+    auto page = loadDesktopView(app, vm);
     vm.init();
     const auto initial = startupBounds(vm.config);
     {
@@ -410,6 +435,10 @@ static int run(bool test, bool capture, bool smoke)
     }
     if (test)
     {
+        auto resizeHost = [&](uint32_t width, uint32_t height, uint32_t dpi) {
+            sunfleck::detail::check(ui_host_resize(app.nativeHandle(), width, height, dpi));
+            vm.hostDpi = dpi;
+        };
         if (startupBounds(Json{{"rect", {1, 2, 0, 0}}}) || startupBounds(Json{{"rect", {"bad", 2, 3, 4}}}) ||
             startupBounds(Json{{"rect", {1, 2}}}))
             return 29;
@@ -428,6 +457,16 @@ static int run(bool test, bool capture, bool smoke)
                 std::ofstream(name + ".json") << app.debugSnapshot();
             }
         };
+        auto editText = [&](const char *id, std::string_view text) {
+            if (ui_host_focus(app.nativeHandle(), 1) != UI_OK)
+                return false;
+            vm.node(id).focus();
+            ui_host_text_state editor{sizeof(editor), 1};
+            const auto size = static_cast<uint32_t>(text.size());
+            return ui_host_text_read(app.nativeHandle(), &editor) == UI_OK && editor.active &&
+                   ui_host_text_update(app.nativeHandle(), editor.session, editor.revision, text.data(), size, size,
+                                       size, 0) == UI_OK;
+        };
         vm.cache[0] = parseRows(
             0,
             R"({"ID":"a123456789000","Names":"web","Image":"nginx:alpine","State":"running","Status":"Up 5 minutes","Ports":"127.0.0.1:8080->80/tcp"}
@@ -436,8 +475,65 @@ static int run(bool test, bool capture, bool smoke)
         // The engine version is populated asynchronously after the first frame.
         page->poll(0);
         vm.afterPoll();
-        vm.post([&] { vm.text("version", "wslc 3.0.5.0"); });
+        vm.post([&] { vm.view.engineVersion.set("wslc 3.0.5.0"); });
         paint("home");
+        // Exercise SDK hit testing and generated commands before direct model actions can hide input regressions.
+        auto pointerClick = [&](const char *id) {
+            const auto point = vm.node(id).toWindow({18, 18});
+            // Desktop's native window subclass runs this before the SDK sees the pointer.
+            if (vm.click(int(point.x), int(point.y), false))
+            {
+                throw std::runtime_error("Desktop intercepted a command button");
+            }
+            for (auto event : {UI_POINTER_DOWN, UI_POINTER_UP})
+            {
+                sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), event, int(point.x), int(point.y)));
+            }
+            page->poll(0);
+            vm.afterPoll();
+            if (auto err = page->takeError())
+            {
+                std::rethrow_exception(err);
+            }
+        };
+        if (vm.node("promptView").propertyValue(UI_PROPERTY_VISIBILITY).integer != UI_COLLAPSED)
+        {
+            return 91;
+        }
+        pointerClick("images");
+        if (vm.kind != 1)
+        {
+            return 92;
+        }
+        pointerClick("settings");
+        if (vm.kind != 5)
+        {
+            return 92;
+        }
+        bool accepted = false;
+        vm.confirm(vm.t("confirm"), "Input regression", vm.t("ok"), [&] { accepted = true; });
+        page->poll(0);
+        pointerClick("images");
+        if (!vm.modal() || vm.kind != 5 ||
+            vm.node("promptView").propertyValue(UI_PROPERTY_VISIBILITY).integer != UI_VISIBLE)
+        {
+            return 93;
+        }
+        pointerClick("modalCancel");
+        if (vm.modal() || accepted ||
+            vm.node("promptView").propertyValue(UI_PROPERTY_VISIBILITY).integer != UI_COLLAPSED)
+        {
+            return 94;
+        }
+        pointerClick("containers");
+        if (vm.kind != 0)
+        {
+            return 95;
+        }
+        if (inputTest)
+        {
+            return 0;
+        }
         // Repeated stats/list updates arrive via App::post, inside the SDK dispatch scope.
         auto modelCount = [&] { return Json::parse(app.debugSnapshot()).at("models").size(); };
         auto baseline = modelCount();
@@ -475,13 +571,13 @@ static int run(bool test, bool capture, bool smoke)
         if (portCell().text() != "127.0.0.1:8080->80/tcp" || vm.portColumnWidth < 220)
             return 82;
         vm.clientWidth = 1748;
-        ui_host_resize(app.nativeHandle(), 1748, 800, 96);
+        resizeHost(1748, 800, 96);
         vm.updatePortWidth();
         paint("wide-ports");
         if (portCell().toWindow({}).x != initialPortEdge || vm.portColumnWidth <= 220)
             return 83;
         vm.clientWidth = 1280;
-        ui_host_resize(app.nativeHandle(), 1280, 800, 96);
+        resizeHost(1280, 800, 96);
         vm.updatePortWidth();
         paint("normal-ports");
         auto adaptive = [&](const S &id, std::array<int, 4> expected) {
@@ -517,6 +613,17 @@ static int run(bool test, bool capture, bool smoke)
         };
         if (!checkHeader("main", "mainHead", "mainRule"))
             return 37;
+        if (!editText("filter", "redis"))
+            return 89;
+        paint("resource-filtered");
+        if (vm.view.resourceSearch.get() != "redis" || vm.list.rows.size() != 1 ||
+            vm.node("main").child(UI_VISUAL_TREE, 0).text() != "b123456789000")
+            return 90;
+        if (!editText("filter", ""))
+            return 89;
+        paint("resource-filter-cleared");
+        if (vm.list.rows.size() != 2)
+            return 90;
         if (!vm.click(rect[0] + 70, rect[1] + 12, false))
             return 6;
         paint("sort");
@@ -650,10 +757,10 @@ static int run(bool test, bool capture, bool smoke)
         vm.config["theme"] = 2;
         vm.translate();
         paint("stats-dark");
-        ui_host_resize(app.nativeHandle(), 1440, 960, 144);
+        resizeHost(1440, 960, 144);
         vm.fitHeight(640);
         paint("stats-dpi150");
-        ui_host_resize(app.nativeHandle(), 1280, 800, 96);
+        resizeHost(1280, 800, 96);
         vm.fitHeight(800);
         vm.config["theme"] = 1;
         vm.translate();
@@ -664,7 +771,7 @@ static int run(bool test, bool capture, bool smoke)
         vm.folder.files = {{"/etc", "dir", "drwxr-xr-x", "2026-12-16"},
                            {"/config.json", "file", "-rw-r--r--", "2026-12-16", "", 124}};
         vm.folder.files.push_back({"/current", "link", "lrwxrwxrwx", "2026-12-16", "etc"});
-        vm.text("path", "/");
+        vm.view.filePath.set("/");
         vm.notice(vm.t("ready"));
         vm.fileRows();
         paint("files");
@@ -728,7 +835,7 @@ static int run(bool test, bool capture, bool smoke)
             if (embeddedText(name).empty())
                 return 17;
         {
-            ui_host_resize(app.nativeHandle(), 1440, 960, 144);
+            resizeHost(1440, 960, 144);
             vm.fitHeight(640);
             paint("dpi150");
             if (!adaptive("refresh", {4, 6, 6, 4}) || !adaptive("fileHead", {3, 3, 0, 0}))
@@ -740,7 +847,7 @@ static int run(bool test, bool capture, bool smoke)
             auto label = bounds("count");
             if (label[3] - label[1] < 42 || label[3] > gap[1] || !vm.onSplitter({gap[0] + 40, gap[1] + 8}))
                 return 28;
-            ui_host_resize(app.nativeHandle(), 1280, 800, 96);
+            resizeHost(1280, 800, 96);
             vm.fitHeight(800);
         }
         vm.cache[0].clear();
@@ -845,12 +952,13 @@ static int run(bool test, bool capture, bool smoke)
             vm.node("runtimeLog").text().find("web-stack") == S::npos)
             return 52;
         vm.action("logErrors");
-        vm.text("logSearch", "WEB-stack");
-        vm.renderLog();
+        if (!editText("logSearch", "WEB-stack"))
+            return 53;
+        paint("runtime-log-filtered");
         if (vm.node("runtimeLog").text().find("container list") != S::npos ||
             vm.node("runtimeLog").text().find("web-stack") == S::npos)
             return 53;
-        vm.text("logSearch", "");
+        vm.view.applicationLogSearch.set("");
         vm.config["theme"] = 1;
         vm.config["zh"] = true;
         vm.translate();
@@ -880,6 +988,12 @@ static int run(bool test, bool capture, bool smoke)
         web.dependencies["redis"] = "service_started";
         web.networks = redis.networks;
         demo.services = {redis, web};
+        compose::Service metrics;
+        metrics.key = "metrics";
+        metrics.name = "web-stack-metrics-1";
+        metrics.image = "metrics:latest";
+        metrics.profiles = {"debug"};
+        demo.inactiveServices = {metrics};
         vm.projects = {demo};
         vm.cache[0] = parseRows(
             0,
@@ -888,6 +1002,38 @@ static int run(bool test, bool capture, bool smoke)
         paint("projects");
         if (!adaptive("projectHead", {3, 3, 0, 0}))
             return 67;
+        auto projectInfo = vm.node("projectInfo").text();
+        if (vm.projectTable.rows.size() != 4 || vm.projectTable.rows.back().name != "metrics" ||
+            vm.projectTable.rows.back().cells[1] != vm.t("profileDisabled") ||
+            projectInfo.find(vm.t("profileDisabled")) == S::npos ||
+            projectInfo.find("profiles   debug") == S::npos)
+            return 88;
+        auto pixelColor = [&](ui_point point) -> uint32_t {
+            uint32_t width = 0, height = 0;
+            auto pixels = ui_app_pixels(app.nativeHandle(), &width, &height);
+            if (!pixels || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height)
+                return 0;
+            auto rgb = pixels + 4 * (size_t(point.y) * width + size_t(point.x));
+            return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+        };
+        auto checkProjectColors = [&](uint32_t barColor, uint32_t inactiveColor) {
+            auto projectGrid = vm.node("projectGrid");
+            auto selected = projectGrid.child(UI_VISUAL_TREE, 0);
+            auto inactive = projectGrid.child(UI_VISUAL_TREE, 3);
+            return pixelColor(selected.toWindow({-1, 14})) == barColor &&
+                   pixelColor(selected.toWindow({1, 14})) == barColor &&
+                   pixelColor(inactive.toWindow({12, 14})) == inactiveColor;
+        };
+        if (!checkProjectColors(0x0f60aa, 0xffefce))
+            return 89;
+        vm.config["theme"] = 2;
+        vm.translate();
+        paint("projects-dark");
+        if (!checkProjectColors(0x90caff, 0x44351f))
+            return 90;
+        vm.config["theme"] = 1;
+        vm.translate();
+        paint("projects-restored");
         auto grid = bounds("projectGrid");
         auto press = [&](S id) {
             auto b = bounds(id);
@@ -944,11 +1090,11 @@ static int run(bool test, bool capture, bool smoke)
         };
         if (!coversClient(1280, 800) || bounds("projectGrid") != grid)
             return 55;
-        ui_host_resize(app.nativeHandle(), 1440, 960, 144);
+        resizeHost(1440, 960, 144);
         paint("modal-dpi150");
         if (!coversClient(1440, 960))
             return 56;
-        ui_host_resize(app.nativeHandle(), 1280, 800, 96);
+        resizeHost(1280, 800, 96);
         paint("modal-restored");
         if (!vm.modal() || vm.node("modalMessage").text().find("compose.yaml") != S::npos ||
             vm.node("modalMessage").text().find("nginx") != S::npos ||
@@ -980,7 +1126,7 @@ static int run(bool test, bool capture, bool smoke)
         paint("modal-resolved");
         if (!resolved || vm.modal() || vm.noticeFailed)
             return 50;
-        if (vm.projectTable.rows.size() != 3 || vm.projectTable.rows[0].cells[2] != "1 / 2" ||
+        if (vm.projectTable.rows.size() != 4 || vm.projectTable.rows[0].cells[2] != "1 / 2" ||
             !vm.click(grid[0] + 44, grid[1] + 42, false))
             return 41;
         paint("projects-folded");
@@ -991,13 +1137,7 @@ static int run(bool test, bool capture, bool smoke)
         // Inspect the very first frame, before decorateRows can mask native DataGrid selection.
         auto main = vm.node("main");
         auto rowColor = [&](uint32_t index) -> uint32_t {
-            uint32_t width = 0, height = 0;
-            auto pixels = ui_app_pixels(app.nativeHandle(), &width, &height);
-            auto point = main.child(UI_VISUAL_TREE, index).toWindow({12, 14});
-            if (!pixels || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height)
-                return 0;
-            auto rgb = pixels + 4 * (size_t(point.y) * width + size_t(point.x));
-            return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+            return pixelColor(main.child(UI_VISUAL_TREE, index).toWindow({12, 14}));
         };
         auto firstFrame = [&] {
             page->poll(0);
@@ -1138,7 +1278,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR args, int)
     int code = 1;
     try
     {
-        code = run(test, S(args) == "--test-capture", S(args) == "--smoke");
+        code = run(test, S(args) == "--test-capture", S(args) == "--smoke", S(args) == "--test-input");
     }
     catch (std::exception &e)
     {

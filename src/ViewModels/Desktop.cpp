@@ -210,11 +210,36 @@ void Desktop::save()
 }
 void Desktop::init()
 {
+    view.resourceSearch.onEdit([this] {
+        post([this] {
+            if (kind < 4)
+            {
+                display();
+            }
+        });
+    });
+    view.projectSearch.onEdit([this] { post([this] { projectRows(); }); });
+    view.applicationLogSearch.onEdit([this] {
+        post([this] {
+            if (kind == 4)
+            {
+                renderLog();
+            }
+        });
+    });
+    auto searchDetails = [this] {
+        post([this] {
+            if (!tab.empty() && tab != "stats")
+            {
+                tickView();
+            }
+        });
+    };
+    view.detailSearch.onEdit(searchDetails);
+    view.filePreviewSearch.onEdit(searchDetails);
+
     for (auto id : {"cpuChart", "memChart"})
         node(id).setStretch(UI_STRETCH_FILL);
-    node("projectGrid").setItemsSource(projectTable.source.nativeHandle());
-    node("main").setItemsSource(list.source.nativeHandle());
-    node("fileGrid").setItemsSource(files.source.nativeHandle());
     for (auto id : {"main", "fileGrid", "projectGrid"})
         node(id).setPointerHandler(
             UI_POINTER_MOVE, UI_EVENT_PREVIEW,
@@ -252,7 +277,7 @@ void Desktop::init()
             },
             this);
     translate();
-    text("appVersion", "app v" WSLC_DESKTOP_VERSION);
+    view.appVersion.set("app v" WSLC_DESKTOP_VERSION);
     notice(t("ready"));
     cli.log.append("[INFO]   WSLC Desktop   ·   " + t("ready"));
     if (!test)
@@ -260,7 +285,7 @@ void Desktop::init()
         background([this](Stop s) {
             auto v = cli.run({"--version"}, s).checked();
             post([this, v] {
-                text("version", trim(v));
+                view.engineVersion.set(trim(v));
                 cli.log.append("[INFO]   " + t("engine") + "   ·   " + trim(v));
             });
         });
@@ -392,22 +417,23 @@ void Desktop::glyphColor(const S &id, bool enabled)
 }
 // DataGrid owns the virtualized cells. Reuse a small pool of non-interactive
 // borders in the clipped overlay and follow the arranged rows in logical units.
-static void selectionBar(App &app, sunfleck::Node canvas, uint32_t index, double y, bool dark)
+static void selectionBar(App &app, sunfleck::Node canvas, uint32_t index, ui_point row, bool dark)
 {
+    constexpr double halfWidth = 2;
     bool create = index == canvas.childCount(UI_VISUAL_TREE);
     auto bar = create ? app.createNode(UI_BORDER) : canvas.child(UI_VISUAL_TREE, index);
     if (create)
     {
-        bar.setWidth(4);
+        bar.setWidth(2 * halfWidth);
         bar.setHeight(18);
         ui_binding_value radius{};
-        const double corners[]{2, 2, 2, 2};
+        const double corners[]{halfWidth, halfWidth, halfWidth, halfWidth};
         radius.kind = UI_VALUE_CORNER_RADIUS;
         radius.geometry = corners;
         bar.setPropertyValue(UI_PROPERTY_CORNER_RADIUS, radius);
         canvas.append(bar);
     }
-    bar.setCanvasPosition(4, y + 5);
+    bar.setCanvasPosition(row.x - halfWidth, row.y + 5);
     ui_binding_value fill{};
     fill.kind = UI_VALUE_COLOR;
     fill.integer = dark ? 0xff90caffu : 0xff0f60aau;
@@ -431,20 +457,28 @@ void Desktop::decorateRows()
             continue;
         auto grid = node(kind == 6 ? "projectGrid" : file ? "fileGrid" : "main");
         auto canvas = node(kind == 6 ? "projectGridBars" : file ? "fileGridBars" : "mainBars");
+        const auto &table = kind == 6 ? projectTable : file ? files : list;
         uint32_t bars = 0;
         for (uint32_t index = 0; index < grid.childCount(UI_VISUAL_TREE); index++)
         {
             auto item = grid.child(UI_VISUAL_TREE, index);
-            auto &picked = kind == 6 ? projectTable.picked : file ? files.picked : list.picked;
-            const bool selected = picked.contains(item.text());
+            const auto key = item.text();
+            const bool selected = table.picked.contains(key);
             const bool hover = hoverRow && item.debugId() == hoverRow;
             auto background = selected ? (darkUI ? 0x274969 : 0xcde6ff) : rowFill(darkUI);
             if (hover)
                 background = selected ? (darkUI ? 0x315d82 : 0xb8dbff) : (darkUI ? 0x374656 : 0xe1effe);
+            if (kind == 6)
+            {
+                auto projectRow = std::ranges::find(table.rows, key, &Row::key);
+                if (projectRow != table.rows.end() && projectRow->raw.contains("profileDisabled") &&
+                    projectRow->raw["profileDisabled"] == true)
+                    background = darkUI ? (hover ? 0x513d23 : 0x44351f) : (hover ? 0xffe4ae : 0xffefce);
+            }
             ui_node_set_theme_color(item.nativeHandle(), UI_THEME_SELECTED, background);
             ui_node_set_theme_color(item.nativeHandle(), UI_THEME_CONTROL, background);
             if (selected)
-                selectionBar(app, canvas, bars++, canvas.fromWindow(item.toWindow({})).y, darkUI);
+                selectionBar(app, canvas, bars++, canvas.fromWindow(item.toWindow({})), darkUI);
             if (!file || !item.childCount(UI_VISUAL_TREE))
                 continue;
             auto cells = item.child(UI_VISUAL_TREE, 0);
@@ -470,7 +504,7 @@ void Desktop::decorateRows()
             }
         }
         for (; bars < canvas.childCount(UI_VISUAL_TREE); ++bars)
-            canvas.child(UI_VISUAL_TREE, bars).setCanvasPosition(4, -32);
+            canvas.child(UI_VISUAL_TREE, bars).setCanvasPosition(0, -32);
     }
 }
 
@@ -503,39 +537,60 @@ void Desktop::translate()
     };
     restoreControls(restoreControls, app.fleckRoot());
     appearance(dark);
-    for (auto id :
-         split("start stop restart terminal tag inspect kill remove overview logs files stats refresh prune "
-               "ok create upload uploadDir download cancel retry cancelAll openDir clearTransfers closeTransfers "
-               "jobs open copy save go",
-               ' '))
-        text(id, t(id));
-    for (auto id : {"theme", "language", "auto", "interval"})
-        text(S(id) + "Label", t(id));
-    text("licenses", t("licenses"));
-    text("searchLabel", t("search"));
-    text("logSearchLabel", t("search"));
-    text("logClear", t("logClear"));
-    text("logErrors", t("logErrors"));
-    text("followApp", t("autoScroll"));
-    text("followContainer", t("autoScroll"));
-    text("followProject", t("autoScroll"));
+    view.stopCaption.set(iconCaption(t("stop")));
+    view.restartCaption.set(iconCaption(t("restart")));
+    view.terminalCaption.set(iconCaption(t("terminal")));
+    view.tagCaption.set(iconCaption(t("tag")));
+    view.inspectCaption.set(iconCaption(t("inspect")));
+    view.killCaption.set(iconCaption(t("kill")));
+    view.removeCaption.set(iconCaption(t("remove")));
+    view.pruneCaption.set(t("prune"));
+    view.okCaption.set(t("ok"));
+    view.createCaption.set(t("create"));
+    view.uploadCaption.set(iconCaption(t("upload")));
+    view.uploadDirCaption.set(iconCaption(t("uploadDir")));
+    view.downloadCaption.set(iconCaption(t("download")));
+    view.cancelCaption.set(iconCaption(t("cancel")));
+    view.retryCaption.set(t("retry"));
+    view.cancelAllCaption.set(t("cancelAll"));
+    view.openDirCaption.set(t("openDir"));
+    view.clearTransfersCaption.set(t("clearTransfers"));
+    view.closeTransfersCaption.set(t("closeTransfers"));
+    view.jobsCaption.set(iconCaption(t("jobs")));
+    view.openCaption.set(iconCaption(t("open")));
+    view.copyCaption.set(t("copy"));
+    view.saveCaption.set(t("save"));
+    view.goCaption.set(t("go"));
+    view.themeLabel.set(t("theme"));
+    view.languageLabel.set(t("language"));
+    view.autoLabel.set(t("auto"));
+    view.intervalLabel.set(t("interval"));
+    view.licensesCaption.set(t("licenses"));
+    view.searchLabel.set(t("search"));
+    view.logSearchLabel.set(t("search"));
+    view.logClearCaption.set(t("logClear"));
+    view.logErrorsCaption.set(t("logErrors"));
+    view.followAppCaption.set(t("autoScroll"));
+    view.followContainerCaption.set(t("autoScroll"));
+    view.followProjectCaption.set(t("autoScroll"));
     node("followApp").setValue(followApp);
     node("followContainer").setValue(followContainer);
     node("followProject").setValue(followProject);
-    text("logHint", t("logHint"));
-    for (auto id : {"netLabel", "diskLabel", "pidLabel"})
-        text(id, t(id));
-    text("memLabel", t("memory"));
-    text("copyStats", t("copy"));
-    text("copyPreview", t("copy"));
-    text("raw", t("inspect"));
-    text("dismiss", t("cancel"));
-    text("refresh", t("refresh"));
-    text("language", zh ? "简体中文" : "English");
-    text("theme", t(modes.at(theme)));
-    text("interval", std::to_string(config.value("interval", 5)));
-    text("auto", config.value("auto", true) ? "✓  " + t("auto") : "○  " + t("auto"));
-    text("hint", t("note") + "     8080:80/tcp ; 9000:90    ·    KEY=VALUE    ·    data:/data");
+    view.applicationLogHint.set(t("logHint"));
+    view.netLabel.set(t("netLabel"));
+    view.diskLabel.set(t("diskLabel"));
+    view.pidLabel.set(t("pidLabel"));
+    view.memLabel.set(t("memory"));
+    view.copyStatsCaption.set(t("copy"));
+    view.copyPreviewCaption.set(t("copy"));
+    view.rawCaption.set(iconCaption(t("inspect")));
+    view.dismissCaption.set(t("cancel"));
+    view.refreshCaption.set(iconCaption(t("refresh")));
+    view.languageCaption.set(zh ? "简体中文" : "English");
+    view.themeCaption.set(t(modes.at(theme)));
+    view.refreshInterval.set(std::to_string(config.value("interval", 5)));
+    view.autoCaption.set(config.value("auto", true) ? "✓  " + t("auto") : "○  " + t("auto"));
+    view.hint.set(t("note") + "     8080:80/tcp ; 9000:90    ·    KEY=VALUE    ·    data:/data");
     columns();
     layout();
     display();
@@ -658,76 +713,85 @@ void Desktop::layout()
         node(id + "Glyph").setWidth(compactNav ? 48 : 38);
     }
     node("collapseGlyph").setWidth(compactNav ? 48 : 38);
-    text("collapse", compactNav ? "" : "  WSLC Desktop");
-    for (auto &id : pages)
-        text(id, compactNav ? "" : "  " + t(id));
-    text("title",
-         t(normal ? pages[kind] : form) + (showDetails && has ? "   /   " + list.current()->name : ""));
-    show("workspace", normal && kind < 4);
-    show("options", normal && (kind == 4 || kind == 5));
-    show("projectCard", normal && kind == 6);
-    show("projectSearchBox", normal && kind == 6);
-    text("projectSearchLabel", t("search"));
-    show("preferences", kind == 5);
-    show("runtimeLogView", kind == 4);
-    show("licensePanel", kind == 5 && licensesOpen);
+    view.collapseCaption.set(iconCaption(compactNav ? "" : "  WSLC Desktop"));
+    view.containersCaption.set(iconCaption(compactNav ? "" : "  " + t("containers")));
+    view.imagesCaption.set(iconCaption(compactNav ? "" : "  " + t("images")));
+    view.volumesCaption.set(iconCaption(compactNav ? "" : "  " + t("volumes")));
+    view.networksCaption.set(iconCaption(compactNav ? "" : "  " + t("networks")));
+    view.appLogsCaption.set(iconCaption(compactNav ? "" : "  " + t("appLogs")));
+    view.settingsCaption.set(iconCaption(compactNav ? "" : "  " + t("settings")));
+    view.projectsCaption.set(iconCaption(compactNav ? "" : "  " + t("projects")));
+    view.windowTitle.set(t(normal ? pages[kind] : form) + (showDetails && has ? "   /   " + list.current()->name : ""));
+    view.resourceWorkspaceVisibility.set(normal && kind < 4);
+    view.preferencesPageVisibility.set(normal && (kind == 4 || kind == 5));
+    view.projectsPageVisibility.set(normal && kind == 6);
+    view.projectSearchBoxVisibility.set(normal && kind == 6);
+    view.projectSearchLabel.set(t("search"));
+    view.preferencesVisibility.set(kind == 5);
+    view.runtimeLogViewVisibility.set(kind == 4);
+    view.licensesVisibility.set(kind == 5 && licensesOpen);
     node("licenses").setValue(licensesOpen);
-    text("licenseChevron", licensesOpen ? "\ue70e" : "\ue70d");
-    show("form", !normal);
-    show("primary", normal && kind != 5);
-    text("primary", kind == 4 ? t("copy") : t(kind == 0 ? "run" : kind == 1 ? "pull" : "create"));
-    text("primaryGlyph", kind == 4 ? "\ue8c8" : kind == 1 ? "\ue896" : "\ue710");
-    text("maxGlyph", maximized ? "\ue73f" : "\ue740");
-    show("refresh", normal && kind != 5);
-    text("refresh", t("refresh"));
+    view.licenseChevron.set(licensesOpen ? "\ue70e" : "\ue70d");
+    view.actionFormVisibility.set(!normal);
+    view.primaryActionVisibility.set(normal && kind != 5);
+    view.primaryCaption.set(iconCaption(kind == 4 ? t("copy") : t(kind == 0 ? "run" : kind == 1 ? "pull" : "create")));
+    view.primaryGlyph.set(kind == 4 ? "\ue8c8" : kind == 1 ? "\ue896" : "\ue710");
+    view.maxGlyph.set(maximized ? "\ue73f" : "\ue740");
+    view.refreshActionVisibility.set(normal && kind != 5);
+    view.refreshCaption.set(iconCaption(t("refresh")));
     enable("primary", !actions || kind == 4);
     if (kind == 6)
         projectLayout();
-    show("abort", actions);
-    text("abort", t("cancel"));
+    view.cancelOperationVisibility.set(actions);
+    view.abortCaption.set(t("cancel"));
+    view.startActionVisibility.set(kind < 2);
+    view.containerActionsVisibility.set(kind == 0);
     for (auto id : {"start", "stop", "restart", "kill", "terminal"})
     {
-        show(id, kind < 2 && (kind == 0 || S(id) == "start"));
         enable(id,
                has && !actions &&
                    (kind == 1 || (S(id) == "start" ? !list.current()->running : list.current()->running) ||
                     list.picked.size() > 1));
     }
-    text("start", t(kind == 1 ? "run" : "start"));
-    show("tag", kind == 1);
+    view.startCaption.set(iconCaption(t(kind == 1 ? "run" : "start")));
+    view.tagActionVisibility.set(kind == 1);
     enable("tag", has);
     enable("remove", has && !actions);
     enable("inspect", has);
-    show("all", kind == 0);
-    show("prune", kind < 2);
-    text("all", (config.value("all", true) ? "✓  " : "○  ") + t("all"));
-    show("detail", showDetails);
-    show("top", !maximized);
-    show("splitter", showDetails && !maximized);
+    view.showAllActionVisibility.set(kind == 0);
+    view.pruneActionVisibility.set(kind < 2);
+    view.allCaption.set((config.value("all", true) ? "✓  " : "○  ") + t("all"));
+    view.resourceDetailsVisibility.set(showDetails);
+    view.resourceListVisibility.set(!maximized);
+    view.detailsSplitterVisibility.set(showDetails && !maximized);
     if (dragging && (!normal || !showDetails || maximized))
         endResize();
     arrangeWorkspace();
+    view.containerDetailTabsVisibility.set(kind == 0);
     for (auto id : {"overview", "logs", "files", "stats", "raw"})
     {
         node(id).setValue(tab == id);
-        show(id, kind == 0 || S(id) == "raw" || S(id) == "overview");
-        text(id, "  " + t(S(id) == "raw" ? "inspect" : id));
     }
-    show("viewer", !file && tab != "stats");
-    show("statsPanel", tab == "stats");
-    show("browser", file);
-    show("pause", tab == "logs");
-    show("followContainer", tab == "logs");
-    show("timestamps", tab == "logs");
-    text("pause", t(logging ? "pause" : "resume"));
-    text("timestamps", (timeLog ? "✓ " : "") + t("timestamps"));
-    show("transfers", panel);
-    show("previewBox", previewOpen);
+    view.overviewCaption.set(iconCaption("  " + t("overview")));
+    view.logsCaption.set(iconCaption("  " + t("logs")));
+    view.filesCaption.set(iconCaption("  " + t("files")));
+    view.statsCaption.set(iconCaption("  " + t("stats")));
+    view.rawCaption.set(iconCaption("  " + t("inspect")));
+    view.detailViewerVisibility.set(!file && tab != "stats");
+    view.statsPanelVisibility.set(tab == "stats");
+    view.fileBrowserVisibility.set(file);
+    view.pauseLogsVisibility.set(tab == "logs");
+    view.followContainerVisibility.set(tab == "logs");
+    view.timestampsVisibility.set(tab == "logs");
+    view.pauseCaption.set(t(logging ? "pause" : "resume"));
+    view.timestampsCaption.set((timeLog ? "✓ " : "") + t("timestamps"));
+    view.transferListVisibility.set(panel);
+    view.filePreviewVisibility.set(previewOpen);
     node("fileBody")
         .setGridTracks(
             {{UI_GRID_STAR, 1}},
             {{UI_GRID_STAR, 1}, {UI_GRID_PIXELS, previewOpen ? config.value("previewWidth", 360.) : 0.}});
-    text("hidden", t("hidden"));
+    view.hiddenCaption.set(iconCaption(t("hidden")));
     node("hidden").setValue(config.value("hidden", true));
     node("jobs").setValue(panel);
     enable("back", !back.empty());
@@ -737,7 +801,7 @@ void Desktop::layout()
         enable(id, !reading && !folder.snapshot && !folder.id.empty());
     enable("download", !reading && !files.picked.empty());
     enable("open", !reading && !files.picked.empty());
-    text("count", (list.rows.empty() ? t("empty") : std::to_string(resourceCount) + " " + t("items")) +
+    view.resourceCountText.set((list.rows.empty() ? t("empty") : std::to_string(resourceCount) + " " + t("items")) +
                       "     ·     " + t("selected") + " " + std::to_string(list.picked.size()));
 }
 
@@ -821,7 +885,7 @@ void Desktop::display()
             continue;
         if (!contains(r.name + " " + r.key + " " + field(r.raw, "Image") + " " +
                           compose::label(r, compose::projectKey),
-                      filter))
+                      view.resourceSearch.get()))
             continue;
         if (!kind && r.running && stats.contains(r.key))
         {
@@ -854,7 +918,7 @@ void Desktop::display()
         rows.clear();
         for (auto &[name, children] : groups)
         {
-            bool closed = foldedContainers.contains(name) && filter.empty();
+            bool closed = foldedContainers.contains(name) && view.resourceSearch.get().empty();
             S count = std::to_string(std::ranges::count_if(children, [](auto &c) { return c.running; })) +
                       " / " + std::to_string(children.size());
             rows.push_back({"group:" + name,
@@ -927,7 +991,7 @@ Args Desktop::inputs()
 {
     Args v;
     for (int i = 0; i < 10; i++)
-        v.push_back(trim(node("input" + std::to_string(i)).text()));
+        v.push_back(trim(view.formInputs[i]->get()));
     v.push_back(removeAfter ? "1" : "0");
     return v;
 }
@@ -943,24 +1007,20 @@ void Desktop::enterForm(S name)
         labels[0] = name == "tag" ? "target" : name == "pull" ? "image" : "name";
     for (int i = 0; i < 10; i++)
     {
-        auto n = std::to_string(i);
-        show("field" + n, !i || run);
-        text("label" + n, t(labels[i]));
-        text("input" + n, run && !i && kind == 1 && row ? row->target : "");
+        view.formLabels[i]->set(t(labels[i]));
+        view.formInputs[i]->set(run && !i && kind == 1 && row ? row->target : "");
     }
-    show("create", run);
-    show("hint", run);
-    show("rm", run);
-    text("rm", "○  " + t("rm"));
-    text("ok", t(name));
-    text("cmd", "");
+    view.runFieldsVisibility.set(run);
+    view.rmCaption.set("○  " + t("rm"));
+    view.okCaption.set(t(name));
+    view.commandPreview.set("");
     layout();
 }
 void Desktop::select(bool file, S key, bool ctrl, bool twice, bool menu)
 {
     if (!file && kind == 0 && key.starts_with("group:"))
     {
-        if (filter.empty() && !foldedContainers.erase(key.substr(6)))
+        if (view.resourceSearch.get().empty() && !foldedContainers.erase(key.substr(6)))
             foldedContainers.insert(key.substr(6));
         display();
         return;
@@ -986,7 +1046,7 @@ void Desktop::select(bool file, S key, bool ctrl, bool twice, bool menu)
             previewRead.request_stop();
             previewOpen = false;
         }
-        text("fileInfo", t("selected") + " " + std::to_string(table.picked.size()) + "   ·   " + row->key);
+        view.fileInfo.set(t("selected") + " " + std::to_string(table.picked.size()) + "   ·   " + row->key);
         layout();
         if (twice)
             openFile();
@@ -1038,8 +1098,7 @@ void Desktop::action(S id)
         list.update({});
         kind = int(it - pages.begin());
         licensesOpen = false;
-        text("filter", "");
-        filter.clear();
+        view.resourceSearch.set("");
         columns();
         layout();
         display();
@@ -1082,14 +1141,14 @@ void Desktop::action(S id)
     }
     if (id == "licenses")
     {
-        if (!licensesOpen && node("licenseSummary").text().empty())
+        if (!licensesOpen && view.licenseSummary.get().empty())
         {
-            text("licenseSummary", S(embeddedText(L"THIRD_PARTY")));
-            text("sunfleckLicense", S(embeddedText(L"SUNFLECK_MIT")));
-            text("jsonLicense", S(embeddedText(L"JSON_MIT")));
-            text("yamlLicense", S(embeddedText(L"YAML_MIT")));
-            text("archiveLicense", S(embeddedText(L"ARCHIVE_COPY")));
-            text("zlibLicense", S(embeddedText(L"ZLIB_COPY")));
+            view.licenseSummary.set(S(embeddedText(L"THIRD_PARTY")));
+            view.sunfleckLicense.set(S(embeddedText(L"SUNFLECK_MIT")));
+            view.jsonLicense.set(S(embeddedText(L"JSON_MIT")));
+            view.yamlLicense.set(S(embeddedText(L"YAML_MIT")));
+            view.archiveLicense.set(S(embeddedText(L"ARCHIVE_COPY")));
+            view.zlibLicense.set(S(embeddedText(L"ZLIB_COPY")));
         }
         licensesOpen = !licensesOpen;
         layout();
@@ -1104,7 +1163,7 @@ void Desktop::action(S id)
         if (id == "auto")
             config["auto"] = !config.value("auto", true);
         if (id == "save")
-            config["interval"] = std::clamp(std::stoi(node("interval").text()), 2, 300);
+            config["interval"] = std::clamp(std::stoi(view.refreshInterval.get()), 2, 300);
         translate();
         save();
         notice(t("completed"));
@@ -1115,7 +1174,7 @@ void Desktop::action(S id)
     {
         if (kind == 4)
         {
-            clipboard(hwnd, node("runtimeLog").text());
+            clipboard(hwnd, view.applicationLogText.get());
             return;
         }
         enterForm(kind == 0 ? "run" : kind == 1 ? "pull" : "create");
@@ -1129,8 +1188,8 @@ void Desktop::action(S id)
     }
     if (id == "dismiss")
     {
-        text("input4", "");
-        text("input2", "");
+        view.formInputs[4]->set("");
+        view.formInputs[2]->set("");
         form.clear();
         layout();
         return;
@@ -1138,7 +1197,7 @@ void Desktop::action(S id)
     if (id == "rm")
     {
         removeAfter = !removeAfter;
-        text("rm", (removeAfter ? "✓  " : "○  ") + t("rm"));
+        view.rmCaption.set((removeAfter ? "✓  " : "○  ") + t("rm"));
         return;
     }
     if (id == "ok" || id == "create")
@@ -1164,8 +1223,8 @@ void Desktop::action(S id)
         else
             a = {resources[kind], form, v[0]};
         form.clear();
-        text("input4", "");
-        text("input2", "");
+        view.formInputs[4]->set("");
+        view.formInputs[2]->set("");
         layout();
         mutate({a}, dest);
         return;
@@ -1200,7 +1259,7 @@ void Desktop::action(S id)
     }
     if (id == "copy")
     {
-        clipboard(hwnd, node("output").text());
+        clipboard(hwnd, view.detailText.get());
         return;
     }
     if (id == "copyStats")
@@ -1263,7 +1322,7 @@ void Desktop::action(S id)
     if (id == "up")
         navigate(parent(folder.path));
     if (id == "go")
-        navigate(node("path").text());
+        navigate(view.filePath.get());
     if (id == "reload")
         navigate(folder.path.empty() ? "/" : folder.path, true);
     if (id == "crumb")
@@ -1303,7 +1362,7 @@ void Desktop::action(S id)
         config["previewWidth"] =
             config.value("previewWidth", 360.) >= 540 ? 280. : config.value("previewWidth", 360.) + 90;
     if (id == "copyPreview")
-        clipboard(hwnd, node("preview").text());
+        clipboard(hwnd, view.filePreviewText.get());
     if (id == "copyName" || id == "copyPath")
     {
         S value;

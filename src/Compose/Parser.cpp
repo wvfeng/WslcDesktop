@@ -554,14 +554,16 @@ Json Project::metadata() const
 {
     return Json{{"name", name}, {"files", paths}, {"profiles", profiles}};
 }
-S Project::summary() const
+S Project::summary(std::string_view inactiveLabel) const
 {
     S out;
     for (auto &path : paths)
         out += path + "\n";
-    for (auto &s : services)
-    {
-        out += "\n" + s.key + "   ·   " + s.image + "   ·   " + s.name + "\n";
+    auto append = [&](const Service &s, bool active) {
+        out += "\n" + s.key + "   ·   " + s.image + "   ·   " + s.name;
+        if (!active)
+            out += "   ·   " + S(inactiveLabel);
+        out += '\n';
         auto list = [&](S key, Args values) {
             if (!values.empty())
             {
@@ -571,6 +573,7 @@ S Project::summary() const
                 out += "\n";
             }
         };
+        list("profiles", s.profiles);
         if (!s.build.empty())
             list("build", {s.build.back()});
         list("ports", s.ports);
@@ -579,7 +582,11 @@ S Project::summary() const
         list("environment", s.variables);
         for (auto &[k, c] : s.dependencies)
             list("depends_on", {k, c});
-    }
+    };
+    for (const auto &s : services)
+        append(s, true);
+    for (const auto &s : inactiveServices)
+        append(s, false);
     return out;
 }
 Project load(const Args &paths, const Args &profiles)
@@ -661,8 +668,22 @@ try
         if (!filters.empty() && !std::ranges::any_of(profiles, [&](auto &pr) {
                 return pr == "*" || std::ranges::find(filters, pr) != filters.end();
             }))
+        {
+            // Resolve only display fields. Full validation runs when the profile is enabled.
+            Service entry;
+            entry.key = k;
+            entry.name = field(v, "container_name");
+            if (entry.name.empty())
+                entry.name = p.name + "-" + k + "-1";
+            entry.image = field(v, "image");
+            if (entry.image.empty() && v.contains("build"))
+                entry.image = p.name + "-" + k;
+            entry.profiles = std::move(filters);
+            p.inactiveServices.push_back(std::move(entry));
             continue;
+        }
         auto s = service(p, k, v, dir, env);
+        s.profiles = std::move(filters);
         if (!names.insert(s.name).second)
             bad(s.name);
         all.emplace(k, std::move(s));

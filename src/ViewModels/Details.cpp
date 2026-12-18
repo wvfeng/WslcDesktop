@@ -9,13 +9,6 @@ void trimLog(S &text)
 }
 } // namespace
 
-void Desktop::setResult(const S &id, S value)
-{
-    // TextArea has a fixed desired height. Size the scrollable content with a matching TextBlock.
-    text(id + "Measure", value);
-    text(id, std::move(value));
-}
-
 bool Desktop::resultHasFocus()
 {
     if (modal())
@@ -70,22 +63,19 @@ void Desktop::followLogs()
 void Desktop::renderLog()
 {
     runtimeLogVersion = cli.log.version;
-    logSearch = node("logSearch").text();
     node("logErrors").setValue(logErrors);
     auto lines = cli.log.snapshot();
     if (logErrors)
         lines = filtered(lines, "[ERROR]");
-    setResult("runtimeLog", filtered(lines, logSearch));
+    view.applicationLogText.set(filtered(lines, view.applicationLogSearch.get()));
     followLogs();
 }
 void Desktop::tickView()
 {
-    findText = node("find").text();
-    previewSearch = node("previewFind").text();
     if (tab == "files")
-        setResult("preview", filtered(previewText, previewSearch));
+        view.filePreviewText.set(filtered(previewText, view.filePreviewSearch.get()));
     else
-        setResult("output", filtered(output, findText));
+        view.detailText.set(filtered(output, view.detailSearch.get()));
     if (tab == "logs")
         followLogs();
 }
@@ -114,12 +104,12 @@ void Desktop::detail(S name)
         return;
     auto id = row->target;
     node("containerScroll").scrollTo(0, 0);
-    text("find", "");
+    view.detailSearch.set("");
     output = t("loading");
     tickView();
     if (tab == "files")
     {
-        text("path", "/");
+        view.filePath.set("/");
         navigate("/");
         return;
     }
@@ -231,32 +221,21 @@ void Desktop::tick()
     if (now < nextTick)
         return;
     nextTick = now + 150ms;
-    if (kind == 4 && (runtimeLogVersion != cli.log.version || logSearch != node("logSearch").text()))
+    if (kind == 4 && runtimeLogVersion != cli.log.version)
         renderLog();
     if (form == "run")
     {
         try
         {
-            text("cmd", "wslc " + utf8(command(runArgs(inputs(), false, true))));
+            view.commandPreview.set("wslc " + utf8(command(runArgs(inputs(), false, true))));
         }
         catch (std::exception &e)
         {
-            text("cmd", error(e.what()));
+            view.commandPreview.set(error(e.what()));
         }
     }
-    if (kind < 4 && filter != node("filter").text())
-    {
-        filter = node("filter").text();
-        display();
-    }
-    if (kind == 6 && projectSearch != node("projectSearch").text())
-    {
-        projectSearch = node("projectSearch").text();
-        projectRows();
-    }
     bool logDirty = logging && logBuffer && logBuffer->drain(output);
-    if (!tab.empty() && tab != "stats" &&
-        (logDirty || node("find").text() != findText || node("previewFind").text() != previewSearch))
+    if (logDirty && !tab.empty() && tab != "stats")
         tickView();
     if (test)
         return;

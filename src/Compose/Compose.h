@@ -16,7 +16,7 @@ struct Service
     Args create, build;
     Dict dependencies;
     std::vector<Args> connections;
-    Args networks, mounts, ports, variables;
+    Args networks, mounts, ports, variables, profiles;
 };
 struct Project
 {
@@ -24,8 +24,10 @@ struct Project
     Args paths, profiles;
     std::map<S, Resource> networks, volumes;
     std::vector<Service> services;
+    // Display metadata for services excluded from the current deployment plan.
+    std::vector<Service> inactiveServices;
     Json metadata() const;
-    S summary() const;
+    S summary(std::string_view inactiveLabel = "Profile disabled") const;
 };
 S digest(const S &);
 Project load(const Args &files, const Args &profiles = {});

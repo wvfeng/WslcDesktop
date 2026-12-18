@@ -41,7 +41,8 @@ services:
     image: hello-world:latest
   test:
     profiles: [dev]
-    image: hello-world:latest
+    image: busybox:latest
+    container_name: optional-test
 volumes:
   data:
 )";
@@ -51,7 +52,19 @@ volumes:
         REQUIRE(std::ranges::find(p.services.back().create, "KEY=testvalue") !=
                 p.services.back().create.end());
         REQUIRE(p.summary().find("testvalue") == S::npos);
-        REQUIRE(load({str(yaml)}, {"dev"}).services.size() == 3);
+        REQUIRE(p.inactiveServices.size() == 1 && p.inactiveServices.front().key == "test");
+        REQUIRE(p.summary().find("busybox:latest   ·   optional-test   ·   Profile disabled") != S::npos);
+        REQUIRE(p.summary().find("profiles   dev") != S::npos);
+        for (const S profile : {"dev", "*"})
+        {
+            auto enabled = load({str(yaml)}, {profile});
+            REQUIRE(enabled.services.size() == 3 && enabled.inactiveServices.empty());
+        }
+        auto optional = dir / "optional.yaml";
+        std::ofstream(optional) << "services: {debug: {profiles: [dev], image: busybox:latest}}";
+        auto disabled = load({str(optional)});
+        REQUIRE(disabled.error == "@profilesNeeded" && disabled.services.empty());
+        REQUIRE(disabled.inactiveServices.size() == 1);
         auto overlay = dir / "override.yml";
         std::ofstream(overlay) << R"(services:
   api:

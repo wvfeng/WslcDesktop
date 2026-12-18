@@ -1,0 +1,59 @@
+<UserControl xmlns="urn:sunfleck:v1" Class="Preferences" Namespace="urn:wslc:views">
+  <Border Id="options" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="12">
+    <Grid RowDefinitions="Auto,*">
+      <StackPanel Id="preferences" Spacing="12" Visibility="{Binding view.preferencesVisibility}">
+        <Grid ColumnDefinitions="195,*">
+          <TextBlock Id="languageLabel" Text="{Binding view.languageLabel}"/>
+          <ToggleButton Id="language" Command="{Binding act_language}" CommandMode="Sync" Text="{Binding view.languageCaption}" Grid.Column="1"/>
+        </Grid>
+        <Grid ColumnDefinitions="195,*">
+          <TextBlock Id="themeLabel" Text="{Binding view.themeLabel}"/>
+          <ToggleButton Id="theme" Command="{Binding act_theme}" CommandMode="Sync" Text="{Binding view.themeCaption}" Grid.Column="1"/>
+        </Grid>
+        <Grid ColumnDefinitions="195,*">
+          <TextBlock Id="autoLabel" Text="{Binding view.autoLabel}"/>
+          <ToggleButton Id="auto" Command="{Binding act_auto}" CommandMode="Sync" Text="{Binding view.autoCaption}" Grid.Column="1"/>
+        </Grid>
+        <Grid ColumnDefinitions="195,140,140">
+          <TextBlock Id="intervalLabel" Text="{Binding view.intervalLabel}"/>
+          <TextBox Id="interval" Grid.Column="1" Text="{Binding view.refreshInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          <Button Id="save" Command="{Binding act_save}" CommandMode="Sync" Content="{Binding view.saveCaption}" Grid.Column="2"/>
+        </Grid>
+        <Grid Width="195" Height="36" HorizontalAlignment="Left" Spacing="0">
+          <ToggleButton Id="licenses" Command="{Binding act_licenses}" CommandMode="Sync" Text="{Binding view.licensesCaption}"/>
+          <TextBlock Id="licenseChevron" FontFamily="Segoe Fluent Icons" FontSize="13" Width="34" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Text="{Binding view.licenseChevron}"/>
+        </Grid>
+      </StackPanel>
+      <Grid Id="runtimeLogView" Grid.Row="1" RowDefinitions="36,*,26" Spacing="10" Visibility="{Binding view.runtimeLogViewVisibility}">
+        <Grid ColumnDefinitions="62,*,120,130,116" Spacing="8">
+          <TextBlock Id="logSearchLabel" VerticalAlignment="Center" Height="26" Text="{Binding view.logSearchLabel}"/>
+          <TextBox Id="logSearch" Grid.Column="1" Text="{Binding view.applicationLogSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          <ToggleButton Id="logErrors" Grid.Column="2" Command="{Binding act_logErrors}" CommandMode="Sync" Text="{Binding view.logErrorsCaption}"/>
+          <ToggleButton Id="followApp" Grid.Column="3" Command="{Binding act_followApp}" CommandMode="Sync" Text="{Binding view.followAppCaption}"/>
+          <ToggleButton Id="logClear" Grid.Column="4" Command="{Binding act_logClear}" CommandMode="Sync" Text="{Binding view.logClearCaption}"/>
+        </Grid>
+        <Border Id="logPanel" Grid.Row="1" BorderThickness="1" Padding="12">
+          <ScrollView Id="appLogScroll">
+            <Grid>
+              <TextBlock Id="runtimeLogMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22" Text="{Binding view.applicationLogText}"/>
+              <TextArea Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22" Text="{Binding view.applicationLogText, Mode=OneWay}"/>
+            </Grid>
+          </ScrollView>
+        </Border>
+        <TextBlock Id="logHint" Grid.Row="2" Height="26" Text="{Binding view.applicationLogHint}"/>
+      </Grid>
+      <Border Id="licensePanel" Grid.Row="1" BorderThickness="1" Padding="14" Visibility="{Binding view.licensesVisibility}">
+        <ScrollView>
+          <StackPanel Spacing="12">
+            <TextBlock Id="licenseSummary" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.licenseSummary}"/>
+            <TextBlock Id="sunfleckLicense" TextWrapping="Wrap" Text="{Binding view.sunfleckLicense}"/>
+            <TextBlock Id="jsonLicense" TextWrapping="Wrap" Text="{Binding view.jsonLicense}"/>
+            <TextBlock Id="yamlLicense" TextWrapping="Wrap" Text="{Binding view.yamlLicense}"/>
+            <TextBlock Id="archiveLicense" TextWrapping="Wrap" Text="{Binding view.archiveLicense}"/>
+            <TextBlock Id="zlibLicense" TextWrapping="Wrap" Text="{Binding view.zlibLicense}"/>
+          </StackPanel>
+        </ScrollView>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>
