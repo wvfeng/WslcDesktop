@@ -1,4 +1,4 @@
-# Fleck 1.0.2 scans only the Window when generating C++ model bindings.
+# Fleck scans only the Window when generating C++ model bindings.
 # Expand this application's declarative views for that scan; runtime resources stay scoped UserControls.
 param([Parameter(Mandatory)][string]$Page, [Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'

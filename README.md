@@ -54,13 +54,13 @@ WSLC Desktop 是 Windows 11 x64 上的容器管理工具。你可以在一个窗
 
 ## 开发
 
-应用使用 C++20、Sunfleck 1.0.2 安装式 SDK、Fleck 和内置 Fluent 2 主题，通过系统 `wslc.exe` 管理当前 Windows 用户的默认会话。
+应用使用 C++20、Sunfleck 1.0.3 安装式 SDK、Fleck 和内置 Fluent 2 主题，通过系统 `wslc.exe` 管理当前 Windows 用户的默认会话。
 
 使用 VS Code 打开 `WslcDesktop.code-workspace`。按 `Ctrl+Shift+B` 构建 Debug 并生成 IntelliSense 编译数据库，按 `F5` 在构建后启动调试。任务菜单还提供 Release 构建、Debug 测试和单文件 EXE 发布。Fleck 语言服务默认使用相邻 SunfleckWorkspace 中的开发工具，工作区仅打开本工程。
 
 安装 Visual Studio 的桌面 C++ 工具、Windows SDK、CMake 3.25+、Ninja、PowerShell 7 和 vcpkg，确保 vcpkg 位于 PATH。默认 SDK 根目录为相邻的 SunfleckWorkspace/sdk/local，也可设置 SUNFLECK_SDK_ROOT，下面应有 windows-x64 和 windows-x64-debug。SDK 需含 CMake 导出、静态库、fleckc 和许可。应用只通过 find_package 使用安装式 SDK。
 
-Release 直接使用 windows-x64 中的 `Sunfleck::sunfleck_mt` 和静态 MSVC 运行库（/MT），可用 `SUNFLECK_MT_SDK` 覆盖 SDK 前缀。RelWithDebInfo 使用同一 SDK 的 /MD 静态库。若默认目录的 Debug SDK 缺少 1.0.2，首次 Debug 构建会通过 `scripts/prepare-sdk.ps1` 从相邻的 `SunfleckWorkspace/core`（可由 `SUNFLECK_CORE_ROOT` 指定）独立安装 Debug SDK 到 `out/sdk-debug`，不会修改框架目录。
+Release 直接使用 windows-x64 中的 `Sunfleck::sunfleck_mt` 和静态 MSVC 运行库（/MT），可用 `SUNFLECK_MT_SDK` 覆盖 SDK 前缀。RelWithDebInfo 使用同一 SDK 的 /MD 静态库。若默认目录的 Debug SDK 缺少 1.0.3，首次 Debug 构建会通过 `scripts/prepare-sdk.ps1` 从相邻的 `SunfleckWorkspace/core`（可由 `SUNFLECK_CORE_ROOT` 指定）独立安装 Debug SDK 到 `out/sdk-debug`，不会修改框架目录。
 
 主窗口使用 `CornerMode="Adaptive"`。折叠按钮、刷新按钮与三处表头直接嵌入对应外框，由 SDK 根据四边间距逐角计算。对隔着 Grid 或 ScrollView 的同组面板，使用 `sunfleck::resolve_corner_radius` 根据外框半径、描边和内边距统一计算。分隔条和选中标记保留胶囊形状。
 
@@ -73,7 +73,7 @@ Release 直接使用 windows-x64 中的 `Sunfleck::sunfleck_mt` 和静态 MSVC �
 
 首次构建由 vcpkg 清单安装依赖，Release 使用 x64-windows-static，其他配置使用 x64-windows-static-md。离线构建需预先缓存依赖。`fleckc` 将主窗口和子视图编译为嵌入式页面，语言包和许可通过 Windows 资源编译器嵌入。发布脚本运行 Release 测试，检查 DLL 依赖，生成 `out/publish/WslcDesktop/WslcDesktop.exe` 和只含该 EXE 的 `out/publish/WslcDesktop-win-x64.zip`，再解压到空目录运行自测。
 
-- `src/App` 管理窗口、输入事件与程序生命周期。`src/Views/MainWindow.fleck` 组合导航、资源工作区、项目、设置与日志、操作表单、状态栏和对话框。Fleck 中的 `view.*` 绑定对应 `ViewState.h` 的可观察属性，命令对应 `Desktop` 方法，`fleckc` 自动生成 C++ 适配，`DesktopView.cpp` 只加载生成页面并查找子视图节点。SDK 1.0.2 的 C++ 生成器只扫描窗口，因此构建时用 `scripts/expand-fleck-bindings.ps1` 展开一份仅供绑定扫描的页面；运行时仍使用独立 `UserControl` 资源。搜索框和表单输入通过双向绑定写回模型。对话框宿主的显隐也由模型绑定，关闭时收起整个宿主。表格适配层使用 SDK 的可视行快照和稳定业务键做命中测试，Ctrl 多选以行首主题色竖线为准。原生鼠标处理先用布局坐标排除表格与分隔条之外的点击，避免普通按钮触发整页调试快照；静态节点查找缓存到窗口关闭。`startup-input` 测试覆盖窗口的点击拦截、启动切页、弹窗阻止背景操作和关闭后继续切页。
+- `src/App` 管理窗口、输入事件与程序生命周期。`src/Views/MainWindow.fleck` 组合导航、资源工作区、项目、设置与日志、操作表单、状态栏和对话框。Fleck 中的 `view.*` 绑定对应 `ViewState.h` 的可观察属性，命令对应 `Desktop` 方法，`fleckc` 自动生成 C++ 适配，`DesktopView.cpp` 只加载生成页面并查找子视图节点。Fleck 的 C++ 生成器只扫描窗口，因此构建时用 `scripts/expand-fleck-bindings.ps1` 展开一份仅供绑定扫描的页面；运行时仍使用独立 `UserControl` 资源。搜索框和表单输入通过双向绑定写回模型。对话框宿主的显隐也由模型绑定，关闭时收起整个宿主。表格适配层使用 SDK 的可视行快照和稳定业务键做命中测试，Ctrl 多选以行首主题色竖线为准。原生鼠标处理先用布局坐标排除表格与分隔条之外的点击，避免普通按钮触发整页调试快照；静态节点查找缓存到窗口关闭。`startup-input` 测试覆盖窗口的点击拦截、启动切页、弹窗阻止背景操作和关闭后继续切页。
 - src/ViewModels 负责页面和任务状态。每个资源类型分别维护查询序号，强制请求合并到下一次查询。空结果清空集合，查询失败保留旧数据。文件页按容器及目录请求序号丢弃过期结果。
 - src/Engine 和 src/Services 负责 CLI、TAR 和传输。IProcessRunner 是进程测试替身的注入点。可通过 WslcDesktop_WSLC_PATH 指向自定义 wslc.exe。普通列表查询超时 30 秒。
 - CTest 默认只运行离线测试。运行 `out/release/tests.exe --integration` 前需准备 busybox:1.37.0。此项会在当前默认会话创建并删除专用资源。桌面程序 `--smoke` 会实际只读查询容器和镜像后退出，需至少一个本地镜像。使用 `--test-capture` 可在工作目录输出模拟页面截图和调试信息。
@@ -87,7 +87,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-工作流直接下载 [Sunfleck v1.0.2 的 Windows x64 SDK](https://github.com/wvfeng/sunfleck-core/releases/tag/v1.0.2)，校验 SHA-256 后使用包内的 `/MT` 静态库和 `fleckc.exe`。升级 SDK 时同步更新工作流中的 `SDK_TAG`、`SDK_SHA256` 和 `cmake/SunfleckSDK.cmake` 的精确版本要求。
+工作流从 GitHub Releases 下载 Sunfleck v1.0.3 的 Windows x64 SDK，校验 SHA-256 后使用包内的 `/MT` 静态库和 `fleckc.exe`。升级 SDK 时同步更新工作流中的 `SDK_TAG`、`SDK_SHA256` 和 `cmake/SunfleckSDK.cmake` 的精确版本要求。[Sunfleck v1.0.3](https://github.com/wvfeng/sunfleck-core/releases/tag/v1.0.3)
 
 Windows 构建任务按 `vcpkg.json` 的基线安装依赖并执行 `scripts/publish.ps1`。测试和打包通过后，发布任务使用 GitHub 内置令牌创建 Release，自动生成说明并上传 `WslcDesktop.exe` 和 `WslcDesktop-win-x64.zip`。同一标签重跑时保留已有说明和已成功上传的附件，补齐缺失的产物并发布该标签的草稿。
 

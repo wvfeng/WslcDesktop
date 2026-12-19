@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 project(SunfleckProbe LANGUAGES CXX)
-find_package(Sunfleck 1.0.1 EXACT CONFIG REQUIRED)
+find_package(Sunfleck 1.0.3 EXACT CONFIG REQUIRED)
 enable_testing()
 foreach(lib IN ITEMS sunfleck sunfleck_native)
   add_executable(probe_${lib} TextBlock.cpp)

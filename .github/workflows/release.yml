@@ -22,8 +22,8 @@ jobs:
 
       - name: 下载并校验 Sunfleck Windows x64 SDK
         env:
-          SDK_TAG: v1.0.2
-          SDK_SHA256: 1ab9c1f820c5b3ca2668f7cd9f7b28ea284e218200c84585b326eb3d20c49649
+          SDK_TAG: v1.0.3
+          SDK_SHA256: 8f55d2955cd4a560b4bbd8e8e1b3470d47538188bb3af51dfdf036fbe92ceba4
         shell: pwsh
         run: |
           $url = "https://github.com/wvfeng/sunfleck-core/releases/download/$env:SDK_TAG/Sunfleck-SDK-windows-x64.zip"
