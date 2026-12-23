@@ -1,0 +1,57 @@
+<UserControl xmlns="urn:sunfleck:v1" Class="NetworkGrid" Namespace="urn:wslc:views">
+  <DataGrid Id="networkGrid" ItemModel="NetworkRow" ItemsSource="{Binding networks.source}" SelectionMode="Multiple"
+            FontSize="15" LineHeight="20" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+            SelectedItems="{Binding networks.selection}">
+    <DataGrid.RowTemplate>
+      <Grid>
+        <Border Background="{DynamicResource RowNormal}" CornerRadius="4" IsHitTestVisible="false"/>
+        <Border Background="{DynamicResource RowHover}" CornerRadius="4" IsHitTestVisible="false" Opacity="{TemplateBinding IsMouseOver}"/>
+        <Border Background="{DynamicResource RowSelected}" CornerRadius="4" IsHitTestVisible="false" Visibility="{TemplateBinding IsSelected}"/>
+        <Border Background="{DynamicResource RowSelectedHover}" CornerRadius="4" IsHitTestVisible="false"
+                Visibility="{TemplateBinding IsSelected}" Opacity="{TemplateBinding IsMouseOver}"/>
+        <DataGridCellsPresenter/>
+        <Border Width="4" Height="18" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                Background="{DynamicResource RowAccent}" Visibility="{TemplateBinding IsSelected}" IsHitTestVisible="false"/>
+      </Grid>
+    </DataGrid.RowTemplate>
+    <DataGrid.Columns>
+      <DataGridTemplateColumn Header="{DynamicResource Text_name}" Width="190" Binding="{Binding name, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock FontSize="14" Margin="14,0,6,0" Text="{Binding name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_driver}" Width="120" Binding="{Binding driver, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding driver}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_scope}" Width="105" Binding="{Binding scope, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding scope}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="ID" Width="150" Binding="{Binding id, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding id}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="IPv4" Width="80" Binding="{Binding ipv4, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding ipv4}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="IPv6" Width="80" Binding="{Binding ipv6, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding ipv6}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_created}" Width="270" Binding="{Binding created, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding created}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+</UserControl>

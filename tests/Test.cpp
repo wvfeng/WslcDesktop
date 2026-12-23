@@ -44,11 +44,17 @@ static void unit()
         REQUIRE(utf8(argv[i]) == values[i]);
     }
     LocalFree(argv);
-    Args fields = {
-        "alpine", "test", "echo secret", "8000:80/tcp", "PASSWORD=secret", "data:/data", "", "", "", "", "0"};
+    ActionFields fields{.target = "alpine", .name = " test ", .command = "echo secret",
+                        .ports = "8000:80/tcp", .environment = "PASSWORD=secret", .volumes = "data:/data"};
     REQUIRE(command(runArgs(fields, false, true)).find(L"secret") == std::wstring::npos);
     REQUIRE(commandSummary(runArgs(fields, false)).find("secret") == S::npos);
     REQUIRE(commandSummary(runArgs(fields, true)).find("--name test") != S::npos);
+    REQUIRE(fields.validTarget());
+    for (const auto *target : {"", "   ", "  -invalid", "image\nother", "image\rother"})
+    {
+        fields.target = target;
+        REQUIRE(!fields.validTarget());
+    }
     REQUIRE(commandSummary({"cp", "secret.txt", "id:/secret.txt"}).find("secret") == S::npos);
     RuntimeLog log;
     auto old = log.append("old");
@@ -117,7 +123,7 @@ static void integration()
         std::cout << args[0] << " " << args[1] << std::endl;
         return trim(cli.run(args).checked());
     };
-    Args params = {"busybox:1.37.0", name, "sleep 360", "", "", "", "", "", "", "", "0"};
+    ActionFields params{.target = "busybox:1.37.0", .name = name, .command = "sleep 360"};
     S id = cmd(runArgs(params, false));
     if (id.find('\n') != S::npos)
         id = trim(id.substr(id.rfind('\n') + 1));

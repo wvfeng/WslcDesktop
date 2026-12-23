@@ -1,43 +1,43 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="Navigation" Namespace="urn:wslc:views">
   <Grid RowDefinitions="*,100" Spacing="6">
     <Grid Spacing="0">
-      <Border Id="navCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
-        <Button Id="collapse" Height="40" VerticalAlignment="Top" Command="{Binding act_collapse}" CommandMode="Sync" Content="{Binding view.collapseCaption}" />
+      <Border Id="navCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="8">
+        <Button Id="collapse" Height="40" VerticalAlignment="Top" Command="{Binding commands.collapse}" CommandMode="Sync" Content="{Binding view.collapseCaption}" />
       </Border>
       <Grid Id="collapseBox" Margin="9,9,9,0" Height="40" VerticalAlignment="Top" IsHitTestVisible="false">
         <TextBlock Id="collapseGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
       </Grid>
       <StackPanel Margin="9,57,9,9" Spacing="6">
-          <Grid Id="projectsBox" Height="40" Width="156" Spacing="0">
-            <ToggleButton Id="projects" Command="{Binding act_projects}" CommandMode="Sync" Text="{Binding view.projectsCaption}"/>
-            <TextBlock Id="projectsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
-          <Grid Id="containersBox" Height="40" Width="156" Spacing="0">
-            <ToggleButton Id="containers" Command="{Binding act_containers}" CommandMode="Sync" Text="{Binding view.containersCaption}" />
-            <TextBlock Id="containersGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
-          <Grid Id="imagesBox" Height="40" Width="156" Spacing="0">
-            <ToggleButton Id="images" Command="{Binding act_images}" CommandMode="Sync" Text="{Binding view.imagesCaption}" />
-            <TextBlock Id="imagesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
-          <Grid Id="volumesBox" Height="40" Width="156" Spacing="0">
-            <ToggleButton Id="volumes" Command="{Binding act_volumes}" CommandMode="Sync" Text="{Binding view.volumesCaption}" />
-            <TextBlock Id="volumesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
-          <Grid Id="networksBox" Height="40" Width="156" Spacing="0">
-            <ToggleButton Id="networks" Command="{Binding act_networks}" CommandMode="Sync" Text="{Binding view.networksCaption}" />
-            <TextBlock Id="networksGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
+        <Grid Id="projectsBox" Height="40" Width="156" Spacing="0">
+          <ToggleButton Id="projects" Command="{Binding commands.projects}" CommandMode="Sync" Text="{Binding view.projectsCaption}"/>
+          <TextBlock Id="projectsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+        <Grid Id="containersBox" Height="40" Width="156" Spacing="0">
+          <ToggleButton Id="containers" Command="{Binding commands.containers}" CommandMode="Sync" Text="{Binding view.containersCaption}" />
+          <TextBlock Id="containersGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+        <Grid Id="imagesBox" Height="40" Width="156" Spacing="0">
+          <ToggleButton Id="images" Command="{Binding commands.images}" CommandMode="Sync" Text="{Binding view.imagesCaption}" />
+          <TextBlock Id="imagesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+        <Grid Id="volumesBox" Height="40" Width="156" Spacing="0">
+          <ToggleButton Id="volumes" Command="{Binding commands.volumes}" CommandMode="Sync" Text="{Binding view.volumesCaption}" />
+          <TextBlock Id="volumesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
+        <Grid Id="networksBox" Height="40" Width="156" Spacing="0">
+          <ToggleButton Id="networks" Command="{Binding commands.networks}" CommandMode="Sync" Text="{Binding view.networksCaption}" />
+          <TextBlock Id="networksGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        </Grid>
       </StackPanel>
     </Grid>
-    <Border Id="navTools" Grid.Row="1" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
+    <Border Id="navTools" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" Grid.Row="1" CornerRadius="12" BorderThickness="1" Padding="8">
       <Grid RowDefinitions="38,38" Spacing="6">
         <Grid Id="appLogsBox" Spacing="0">
-          <ToggleButton Id="appLogs" Command="{Binding act_appLogs}" CommandMode="Sync" Text="{Binding view.appLogsCaption}"/>
+          <ToggleButton Id="appLogs" Command="{Binding commands.appLogs}" CommandMode="Sync" Text="{Binding view.appLogsCaption}"/>
           <TextBlock Id="appLogsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
         </Grid>
         <Grid Id="settingsBox" Grid.Row="1" Spacing="0">
-          <ToggleButton Id="settings" Command="{Binding act_settings}" CommandMode="Sync" Text="{Binding view.settingsCaption}"/>
+          <ToggleButton Id="settings" Command="{Binding commands.settings}" CommandMode="Sync" Text="{Binding view.settingsCaption}"/>
           <TextBlock Id="settingsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
         </Grid>
       </Grid>

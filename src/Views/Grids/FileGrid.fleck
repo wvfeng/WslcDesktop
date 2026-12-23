@@ -1,0 +1,67 @@
+<UserControl xmlns="urn:sunfleck:v1" Class="FileGrid" Namespace="urn:wslc:views">
+  <DataGrid Id="fileGrid" ItemModel="FileRow" ItemsSource="{Binding files.source}" SelectionMode="Multiple"
+            FontSize="15" LineHeight="20" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+            SelectedItems="{Binding files.selection}">
+    <DataGrid.RowTemplate>
+      <Grid>
+        <Border Background="{DynamicResource RowNormal}" CornerRadius="4" IsHitTestVisible="false"/>
+        <Border Background="{DynamicResource RowHover}" CornerRadius="4" IsHitTestVisible="false" Opacity="{TemplateBinding IsMouseOver}"/>
+        <Border Background="{DynamicResource RowSelected}" CornerRadius="4" IsHitTestVisible="false" Visibility="{TemplateBinding IsSelected}"/>
+        <Border Background="{DynamicResource RowSelectedHover}" CornerRadius="4" IsHitTestVisible="false"
+                Visibility="{TemplateBinding IsSelected}" Opacity="{TemplateBinding IsMouseOver}"/>
+        <DataGridCellsPresenter/>
+        <Border Width="4" Height="18" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                Background="{DynamicResource RowAccent}" Visibility="{TemplateBinding IsSelected}" IsHitTestVisible="false"/>
+      </Grid>
+    </DataGrid.RowTemplate>
+    <DataGrid.Columns>
+      <DataGridTemplateColumn Header="{DynamicResource Text_name}" Width="255" Binding="{Binding name, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplateSelector Path="kind">
+          <DataTemplate Key="dir">
+            <Grid ColumnDefinitions="26,*" Margin="6,0,0,0" Spacing="0">
+              <TextBlock FontFamily="Segoe Fluent Icons" Height="26" FontSize="17" VerticalAlignment="Center"
+                         TextAlignment="Center" Text="{Binding symbol}" Foreground="{DynamicResource FolderIcon}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock FontSize="14" Grid.Column="1" Text="{Binding name}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplateSelector>
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="26,*" Margin="6,0,0,0" Spacing="0">
+              <TextBlock FontFamily="Segoe Fluent Icons" Height="26" FontSize="17" VerticalAlignment="Center"
+                         TextAlignment="Center" Text="{Binding symbol}" Foreground="{DynamicResource FileIcon}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock FontSize="14" Grid.Column="1" Text="{Binding name}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_type}" Width="104" Binding="{Binding type, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding type}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_size}" Width="100" Binding="{Binding size, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock FontSize="14" Text="{Binding sizeText}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_mode}" Width="134" Binding="{Binding mode, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding mode}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_modified}" Width="168" Binding="{Binding modified, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding modified}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="{DynamicResource Text_target}" Width="200" Binding="{Binding target, Mode=OneWay}">
+        <DataGridTemplateColumn.CellTemplate>
+          <DataTemplate><TextBlock FontSize="14" Text="{Binding target}" Margin="0,0,6,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+    </DataGrid.Columns>
+  </DataGrid>
+</UserControl>

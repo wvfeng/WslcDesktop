@@ -1,36 +1,13 @@
 #pragma once
 #include "Compose/Compose.h"
+#include <sunfleck/commands.hpp>
+#include <sunfleck/validation.hpp>
 #include "Platform/Dialogs.h"
 #include "ViewModels/ViewState.h"
-#include <sunfleck/property_model.hpp>
+#include "ViewModels/Table.h"
+#include <array>
 #include <future>
 #include <map>
-using App = sunfleck::App;
-using PM = sunfleck::PropertyModel;
-struct Table
-{
-    struct RowModel
-    {
-        Args cells;
-        PM model;
-        RowModel(App &, const Row &);
-        void update(const Row &);
-    };
-    App &app;
-    std::vector<std::unique_ptr<RowModel>> models, retired;
-    PM source;
-    Rows rows;
-    std::set<S> picked;
-    S focus;
-    Table(App &a) : app(a), source(a)
-    {
-        source.enableTextCollection();
-    }
-    void update(Rows);
-    void reconcile(const Rows &);
-    void select(S key, bool add);
-    Row *current();
-};
 struct Job
 {
     std::shared_ptr<std::atomic_bool> done;
@@ -42,10 +19,7 @@ struct Desktop
     ViewState view;
     // The application loads its static view tree once; repeated input/layout lookups can reuse these handles.
     std::map<S, sunfleck::Node, std::less<>> viewNodes;
-    auto subscribePropertyChanged(sunfleck::PropertyChangedHandler handler)
-    {
-        return view.subscribe(std::move(handler));
-    }
+    std::vector<sunfleck::PropertyChangedConnection> searchSubscriptions;
     HWND hwnd{};
     uint32_t hostDpi = 96;
     double pixelScale() const { return (hwnd ? GetDpiForWindow(hwnd) : hostDpi) / 96.; }
@@ -54,47 +28,16 @@ struct Desktop
     uint64_t runtimeLogVersion = 0;
     bool logErrors = false;
     bool followApp = true, followContainer = true, followProject = true;
-    void act_followApp()
-    {
-        invoke("followApp");
-    }
-    void act_followContainer()
-    {
-        invoke("followContainer");
-    }
-    void act_followProject()
-    {
-        invoke("followProject");
-    }
     void followLogs();
     void renderStats();
-    void act_copyStats()
-    {
-        invoke("copyStats");
-    }
     S sampledAt;
     void renderLog();
-    void act_logClear()
-    {
-        invoke("logClear");
-    }
-    void act_logErrors()
-    {
-        invoke("logErrors");
-    }
-    Table list, files, projectTable;
-    ui_model *resourceItems() const { return list.source.nativeHandle(); }
-    ui_model *fileItems() const { return files.source.nativeHandle(); }
-    ui_model *projectItems() const { return projectTable.source.nativeHandle(); }
-    void afterPoll()
-    {
-        for (auto *table : {&list, &files, &projectTable})
-            table->retired.clear();
-    }
+    Table containers, images, volumes, networks, files, projectTable;
+    Table *const tables[6]{&containers, &images, &volumes, &networks, &files, &projectTable};
+    static constexpr const char *gridIds[]{"containerGrid", "imageGrid", "volumeGrid", "networkGrid", "fileGrid", "projectGrid"};
+    Table &resourceTable() { return *tables[kind < 4 ? kind : 0]; }
     std::vector<compose::Project> projects;
-    std::set<S> folded;
     S projectKey, projectOutput, projectJob;
-    std::set<S> foldedContainers;
     size_t resourceCount = 0;
     bool readingProjects = false;
     void projectLayout();
@@ -106,65 +49,13 @@ struct Desktop
     void loadProjects(Json entries, S select = {}, bool commit = false);
     void saveProjects();
     compose::Project *currentProject();
-    void act_projects()
-    {
-        invoke("projects");
-    }
-    void act_cp_up()
-    {
-        invoke("cp_up");
-    }
-    void act_cp_start()
-    {
-        invoke("cp_start");
-    }
-    void act_cp_stop()
-    {
-        invoke("cp_stop");
-    }
-    void act_cp_restart()
-    {
-        invoke("cp_restart");
-    }
-    void act_cp_pull()
-    {
-        invoke("cp_pull");
-    }
-    void act_cp_build()
-    {
-        invoke("cp_build");
-    }
-    void act_cp_down()
-    {
-        invoke("cp_down");
-    }
-    void act_cp_logs()
-    {
-        invoke("cp_logs");
-    }
-    void act_cp_validate()
-    {
-        invoke("cp_validate");
-    }
-    void act_cp_override()
-    {
-        invoke("cp_override");
-    }
-    void act_cp_forget()
-    {
-        invoke("cp_forget");
-    }
-    void act_cp_copy()
-    {
-        invoke("cp_copy");
-    }
     Json lang, config = Json::object();
     fs::path settings;
     int kind = 0;
     S previewKey, tab, form, output, previewText;
-    bool maximized = false, previewOpen = false, panel = false, removeAfter = false, logging = false,
+    bool maximized = false, previewOpen = false, panel = false, logging = false,
          timeLog = false, reading = false, statsPending = false, actions = false;
-    int detailHeight = 320, resizeX = 0, clientHeight = 800, clientWidth = 1280;
+    int detailHeight = 320, clientHeight = 800, clientWidth = 1280;
     struct DetailDrag
     {
         int startY, startHeight;
@@ -185,11 +76,17 @@ struct Desktop
             layout();
         }
     }
-    double widthStart = 0;
-    double portColumnWidth = 0;
-    double desiredPortWidth() const;
-    void updatePortWidth();
-    S resizing;
+    double portColumnWidth = 0, imageTimeWidth = 0;
+    void updateGridWidths();
+    struct GridState
+    {
+        Desktop *owner;
+        int page;
+    };
+    GridState gridStates[std::size(gridIds)]{};
+    bool updatingWidth = false, imageWidthDirty = false;
+    void syncColumnDividers();
+    bool onColumnDivider(POINT point);
     std::array<Rows, 4> cache;
     std::array<RefreshCoordinator, 4> coordinators;
     std::vector<Job> jobs;
@@ -218,11 +115,9 @@ struct Desktop
     std::shared_ptr<LogBuffer> logBuffer;
 
     bool darkUI = false;
-    uint64_t hoverRow = 0;
     bool licensesOpen = false;
     void appearance(bool dark);
     void glyphColor(const S &id, bool enabled);
-    void decorateRows();
     const std::set<S> iconButtons = {
         "projects",    "containers", "images",  "volumes",   "networks", "appLogs", "settings",
         "overview",    "logs",       "files",   "stats",     "raw",      "start",   "stop",
@@ -270,27 +165,11 @@ struct Desktop
     void presentPrompt();
     void confirm(S title, S message, S accept, std::function<void()> proceed);
     void answer(Choice choice);
-    void act_modalAccept()
-    {
-        post([this] { answer(Choice::Replace); });
-    }
-    void act_modalSkip()
-    {
-        post([this] { answer(Choice::Skip); });
-    }
-    void act_modalRename()
-    {
-        post([this] { answer(Choice::Rename); });
-    }
-    void act_modalCancel()
-    {
-        post([this] { answer(Choice::Cancel); });
-    }
     void init();
     void save();
     void layout();
     void translate();
-    void columns();
+    void initGrids();
     void tick();
     void refresh(bool force = true, int page = -1);
     void display();
@@ -318,7 +197,18 @@ struct Desktop
         });
     }
     void mutate(std::vector<Args>, int page);
-    Args inputs();
+    struct ActionDraft : ActionFields, sunfleck::ObservableValidator
+    {
+        S invalid;
+        void setTarget(S value)
+        {
+            target = std::move(value);
+            setError("target", validTarget() ? "" : invalid);
+        }
+    };
+    sunfleck::ObservableProperty<std::shared_ptr<ActionDraft>> draft;
+    sunfleck::ObservableCollection<FileEntry> fileSource;
+    sunfleck::CollectionView<FileEntry> fileView{fileSource};
     void enterForm(S name);
     void detail(S name);
     void statsTick();
@@ -346,245 +236,142 @@ struct Desktop
             }
         });
     }
+    S lastClickKey;
+    int lastClickPage = -1;
+    ULONGLONG lastClickTime = 0;
     bool click(int x, int y, bool menu);
-    void act_collapse()
+    void activateRow(int page, const S &key, bool menu);
+
+    // fleckc resolves commands.* against this object, separately from the view state.
+    struct Commands
     {
-        invoke("collapse");
-    }
-    void act_containers()
-    {
-        invoke("containers");
-    }
-    void act_images()
-    {
-        invoke("images");
-    }
-    void act_volumes()
-    {
-        invoke("volumes");
-    }
-    void act_networks()
-    {
-        invoke("networks");
-    }
-    void act_appLogs()
-    {
-        invoke("appLogs");
-    }
-    void act_settings()
-    {
-        invoke("settings");
-    }
-    void act_primary()
-    {
-        invoke("primary");
-    }
-    void act_abort()
-    {
-        invoke("abort");
-    }
-    void act_refresh()
-    {
-        invoke("refresh");
-    }
-    void act_all()
-    {
-        invoke("all");
-    }
-    void act_prune()
-    {
-        invoke("prune");
-    }
-    void act_start()
-    {
-        invoke("start");
-    }
-    void act_stop()
-    {
-        invoke("stop");
-    }
-    void act_restart()
-    {
-        invoke("restart");
-    }
-    void act_terminal()
-    {
-        invoke("terminal");
-    }
-    void act_tag()
-    {
-        invoke("tag");
-    }
-    void act_inspect()
-    {
-        invoke("inspect");
-    }
-    void act_kill()
-    {
-        invoke("kill");
-    }
-    void act_remove()
-    {
-        invoke("remove");
-    }
-    void act_overview()
-    {
-        invoke("overview");
-    }
-    void act_logs()
-    {
-        invoke("logs");
-    }
-    void act_files()
-    {
-        invoke("files");
-    }
-    void act_stats()
-    {
-        invoke("stats");
-    }
-    void act_raw()
-    {
-        invoke("raw");
-    }
-    void act_max()
-    {
-        invoke("max");
-    }
-    void act_close()
-    {
-        invoke("close");
-    }
-    void act_pause()
-    {
-        invoke("pause");
-    }
-    void act_timestamps()
-    {
-        invoke("timestamps");
-    }
-    void act_copy()
-    {
-        invoke("copy");
-    }
-    void act_back()
-    {
-        invoke("back");
-    }
-    void act_forward()
-    {
-        invoke("forward");
-    }
-    void act_up()
-    {
-        invoke("up");
-    }
-    void act_reload()
-    {
-        invoke("reload");
-    }
-    void act_go()
-    {
-        invoke("go");
-    }
-    void act_crumb()
-    {
-        invoke("crumb");
-    }
-    void act_open()
-    {
-        invoke("open");
-    }
-    void act_upload()
-    {
-        invoke("upload");
-    }
-    void act_uploadDir()
-    {
-        invoke("uploadDir");
-    }
-    void act_download()
-    {
-        invoke("download");
-    }
-    void act_hidden()
-    {
-        invoke("hidden");
-    }
-    void act_jobs()
-    {
-        invoke("jobs");
-    }
-    void act_cancel()
-    {
-        invoke("cancel");
-    }
-    void act_copyPreview()
-    {
-        invoke("copyPreview");
-    }
-    void act_expandPreview()
-    {
-        invoke("expandPreview");
-    }
-    void act_hidePreview()
-    {
-        invoke("hidePreview");
-    }
-    void act_retry()
-    {
-        invoke("retry");
-    }
-    void act_cancelAll()
-    {
-        invoke("cancelAll");
-    }
-    void act_openDir()
-    {
-        invoke("openDir");
-    }
-    void act_clearTransfers()
-    {
-        invoke("clearTransfers");
-    }
-    void act_closeTransfers()
-    {
-        invoke("closeTransfers");
-    }
-    void act_language()
-    {
-        invoke("language");
-    }
-    void act_theme()
-    {
-        invoke("theme");
-    }
-    void act_auto()
-    {
-        invoke("auto");
-    }
-    void act_licenses()
-    {
-        invoke("licenses");
-    }
-    void act_save()
-    {
-        invoke("save");
-    }
-    void act_rm()
-    {
-        invoke("rm");
-    }
-    void act_dismiss()
-    {
-        invoke("dismiss");
-    }
-    void act_create()
-    {
-        invoke("create");
-    }
-    void act_ok()
-    {
-        invoke("ok");
-    }
+        Desktop &owner;
+        std::map<S, sunfleck::RelayCommand> actions;
+
+        sunfleck::RelayCommand &bind(S id, std::function<bool()> available)
+        {
+            return actions.try_emplace(id, [this, id] { owner.invoke(id); }, std::move(available)).first->second;
+        }
+
+        bool hasResource() const { return owner.resourceTable().current() != nullptr; }
+        bool canRun(bool starting) const
+        {
+            const auto &table = owner.resourceTable();
+            const auto *row = owner.resourceTable().current();
+            return row && !owner.actions &&
+                   (owner.kind == 1 || row->running != starting || table.selection.size() > 1);
+        }
+        bool canRead() const { return !owner.reading && !owner.files.selection.empty(); }
+        bool canUpload() const { return !owner.reading && !owner.folder.snapshot && !owner.folder.id.empty(); }
+
+        void refreshAvailability()
+        {
+            for (auto &[id, command] : actions)
+            {
+                command.notifyCanExecuteChanged();
+                owner.glyphColor(id, command.canExecute());
+            }
+        }
+
+        // Navigation and window
+        void collapse() { owner.invoke("collapse"); }
+        void projects() { owner.invoke("projects"); }
+        void containers() { owner.invoke("containers"); }
+        void images() { owner.invoke("images"); }
+        void volumes() { owner.invoke("volumes"); }
+        void networks() { owner.invoke("networks"); }
+        void appLogs() { owner.invoke("appLogs"); }
+        void settings() { owner.invoke("settings"); }
+        sunfleck::RelayCommand &primary = bind("primary", [this] {
+            return owner.kind == 4 || (!owner.actions && (owner.kind != 6 || !owner.readingProjects));
+        });
+        void abort() { owner.invoke("abort"); }
+        void refresh() { owner.invoke("refresh"); }
+
+        // Resources and details
+        void all() { owner.invoke("all"); }
+        void prune() { owner.invoke("prune"); }
+        sunfleck::RelayCommand &start = bind("start", [this] { return canRun(true); });
+        sunfleck::RelayCommand &stop = bind("stop", [this] { return canRun(false); });
+        sunfleck::RelayCommand &restart = bind("restart", [this] { return canRun(false); });
+        sunfleck::RelayCommand &terminal = bind("terminal", [this] { return canRun(false); });
+        sunfleck::RelayCommand &tag = bind("tag", [this] { return hasResource(); });
+        sunfleck::RelayCommand &inspect = bind("inspect", [this] { return hasResource(); });
+        sunfleck::RelayCommand &kill = bind("kill", [this] { return canRun(false); });
+        sunfleck::RelayCommand &remove = bind("remove", [this] { return hasResource() && !owner.actions; });
+        void overview() { owner.invoke("overview"); }
+        void logs() { owner.invoke("logs"); }
+        void files() { owner.invoke("files"); }
+        void stats() { owner.invoke("stats"); }
+        void raw() { owner.invoke("raw"); }
+        void max() { owner.invoke("max"); }
+        void close() { owner.invoke("close"); }
+        void pause() { owner.invoke("pause"); }
+        void timestamps() { owner.invoke("timestamps"); }
+        void copy() { owner.invoke("copy"); }
+        void followContainer() { owner.invoke("followContainer"); }
+        void copyStats() { owner.invoke("copyStats"); }
+
+        // Files and transfers
+        sunfleck::RelayCommand &back = bind("back", [this] { return !owner.back.empty(); });
+        sunfleck::RelayCommand &forward = bind("forward", [this] { return !owner.forward.empty(); });
+        sunfleck::RelayCommand &up = bind("up", [this] { return !owner.folder.path.empty() && owner.folder.path != "/"; });
+        void reload() { owner.invoke("reload"); }
+        void go() { owner.invoke("go"); }
+        void crumb() { owner.invoke("crumb"); }
+        sunfleck::RelayCommand &open = bind("open", [this] { return canRead(); });
+        sunfleck::RelayCommand &upload = bind("upload", [this] { return canUpload(); });
+        sunfleck::RelayCommand &uploadDir = bind("uploadDir", [this] { return canUpload(); });
+        sunfleck::RelayCommand &download = bind("download", [this] { return canRead(); });
+        void hidden() { owner.invoke("hidden"); }
+        void jobs() { owner.invoke("jobs"); }
+        void cancel() { owner.invoke("cancel"); }
+        void copyPreview() { owner.invoke("copyPreview"); }
+        void expandPreview() { owner.invoke("expandPreview"); }
+        void hidePreview() { owner.invoke("hidePreview"); }
+        void retry() { owner.invoke("retry"); }
+        void cancelAll() { owner.invoke("cancelAll"); }
+        void openDir() { owner.invoke("openDir"); }
+        void clearTransfers() { owner.invoke("clearTransfers"); }
+        void closeTransfers() { owner.invoke("closeTransfers"); }
+
+        // Compose projects
+        void cp_up() { owner.invoke("cp_up"); }
+        void cp_start() { owner.invoke("cp_start"); }
+        void cp_stop() { owner.invoke("cp_stop"); }
+        void cp_restart() { owner.invoke("cp_restart"); }
+        void cp_pull() { owner.invoke("cp_pull"); }
+        void cp_build() { owner.invoke("cp_build"); }
+        void cp_down() { owner.invoke("cp_down"); }
+        void cp_logs() { owner.invoke("cp_logs"); }
+        void cp_validate() { owner.invoke("cp_validate"); }
+        void cp_override() { owner.invoke("cp_override"); }
+        void cp_forget() { owner.invoke("cp_forget"); }
+        void cp_copy() { owner.invoke("cp_copy"); }
+        void followProject() { owner.invoke("followProject"); }
+
+        // Preferences and logs
+        void language() { owner.invoke("language"); }
+        void theme() { owner.invoke("theme"); }
+        void autoRefresh() { owner.invoke("auto"); }
+        void licenses() { owner.invoke("licenses"); }
+        void save() { owner.invoke("save"); }
+        void followApp() { owner.invoke("followApp"); }
+        void logClear() { owner.invoke("logClear"); }
+        void logErrors() { owner.invoke("logErrors"); }
+
+        // Action form
+        void rm() { owner.invoke("rm"); }
+        void dismiss() { owner.invoke("dismiss"); }
+        void create() { owner.invoke("create"); }
+        void ok() { owner.invoke("ok"); }
+
+        void modalAccept() { reply(Choice::Replace); }
+        void modalSkip() { reply(Choice::Skip); }
+        void modalRename() { reply(Choice::Rename); }
+        void modalCancel() { reply(Choice::Cancel); }
+
+      private:
+        void reply(Choice choice) { owner.post([this, choice] { owner.answer(choice); }); }
+    } commands{*this};
 };

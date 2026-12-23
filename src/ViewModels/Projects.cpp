@@ -19,42 +19,21 @@ compose::Project *Desktop::currentProject()
 }
 void Desktop::projectLayout()
 {
+    commands.refreshAvailability();
     auto current = currentProject();
     bool busy = actions || readingProjects;
-    view.primaryCaption.set(iconCaption(t("importProject")));
-    view.primaryGlyph.set("\ue8e5");
-    enable("primary", !busy);
+    view.primaryCaption = iconCaption(t("importProject"));
+    view.primaryGlyph = "\ue8e5";
     enable("profileInput", !busy);
-    view.followProjectVisibility.set(projectJob == "logs");
-    view.profileLabel.set("Profiles");
-    view.projectHint.set(t("projectTip"));
-    view.projectEmpty.set(t("projectEmpty"));
-    view.emptyProjectsVisibility.set(projectTable.rows.empty());
+    const bool streaming = projectJob == "logs";
+    view.followProjectVisibility = visibility(streaming);
+    view.emptyProjectsVisibility = visibility(projectTable.rows.empty());
     enable("projectSearch", !busy);
-    const std::pair<std::string_view, ViewState::Text *> buttons[] = {
-        {"up", &view.cp_upCaption},
-        {"start", &view.cp_startCaption},
-        {"stop", &view.cp_stopCaption},
-        {"restart", &view.cp_restartCaption},
-        {"pull", &view.cp_pullCaption},
-        {"build", &view.cp_buildCaption},
-        {"down", &view.cp_downCaption},
-        {"logs", &view.cp_logsCaption},
-        {"validate", &view.cp_validateCaption},
-        {"override", &view.cp_overrideCaption},
-        {"forget", &view.cp_forgetCaption},
-        {"copy", &view.cp_copyCaption},
-    };
-    for (auto [operation, caption] : buttons)
+    view.cp_logsCaption = t(streaming ? "pause" : "cp_logs");
+    for (const S op : {"up", "start", "stop", "restart", "pull", "build", "down", "logs",
+                       "validate", "override", "forget", "copy"})
     {
-        const S op(operation);
-        caption->set(t("cp_" + op));
-        bool available = !busy && current;
-        if (op == "logs" && projectJob == "logs")
-        {
-            available = true;
-            view.cp_logsCaption.set(t("pause"));
-        }
+        bool available = (!busy && current) || (op == "logs" && streaming);
         if (op == "build" && current)
             available =
                 available && std::ranges::any_of(current->services, [](auto &s) { return !s.build.empty(); });
@@ -79,7 +58,7 @@ void Desktop::projectLayout()
         else
             content = current->paths.front() + "\n" + error(current->error);
     }
-    view.projectDetails.set(std::move(content));
+    view.projectDetails = std::move(content);
 }
 void Desktop::projectRows()
 {
@@ -88,13 +67,13 @@ void Desktop::projectRows()
     if (!currentProject() && !projects.empty())
     {
         projectKey = projects.front().paths.front();
-        view.projectProfiles.set(joined(projects.front().profiles));
+        view.projectProfiles = joined(projects.front().profiles);
     }
     Rows rows;
     for (auto &p : projects)
     {
-        if (!view.projectSearch.get().empty() &&
-            !StrStrIW(wide(p.name + " " + p.summary()).c_str(), wide(view.projectSearch.get()).c_str()))
+        if (!view.projectSearch.value().empty() &&
+            !StrStrIW(wide(p.name + " " + p.summary()).c_str(), wide(view.projectSearch.value()).c_str()))
             continue;
         S key = p.paths.front();
         size_t start = rows.size();
@@ -111,18 +90,13 @@ void Desktop::projectRows()
                 created += present;
                 running += present && row->running;
             }
-            if (folded.contains(key))
-                return;
             S state = present ? field(row->raw, "Status") : t("notCreated");
             if (!active)
                 state = t("profileDisabled") + (present ? " · " + state : "");
             else if (present && compose::label(*row, compose::hashKey) != s.hash)
                 state = t("cpChanged");
-            rows.push_back({key + "\n" + s.key,
-                            key,
-                            s.key,
-                            {"       " + s.key, state, present ? row->key.substr(0, 12) : "—", s.image},
-                            {{"profileDisabled", !active}}});
+            rows.push_back({key + "\n" + s.key, key, s.key,
+                            ProjectRow{s.key, state, present ? row->key.substr(0, 12) : "—", s.image, 1, !active}});
         };
         for (const auto &s : p.services)
             addService(s, true);
@@ -133,15 +107,15 @@ void Desktop::projectRows()
                   : !running                     ? t("cpStopped")
                   : running == p.services.size() ? t("cpRunning")
                                                  : t("cpPartial");
-        rows[start].cells = {(folded.contains(key) ? "▸   " : "▾   ") + p.name, state,
-                             std::to_string(running) + " / " + std::to_string(p.services.size()), key};
+        rows[start].data = ProjectRow{p.name, state,
+                                      std::to_string(running) + " / " + std::to_string(p.services.size()), key};
     }
     if (!actions && !projectKey.empty() &&
         std::ranges::none_of(rows, [&](auto &row) { return row.key == projectKey; }))
     {
         projectKey = rows.empty() ? "" : rows.front().key;
         projectOutput.clear();
-        view.projectProfiles.set(currentProject() ? joined(currentProject()->profiles) : "");
+        view.projectProfiles = currentProject() ? joined(currentProject()->profiles) : "";
     }
     projectTable.update(std::move(rows));
     if (currentProject())
@@ -157,11 +131,11 @@ void Desktop::projectSelect(S key)
         return;
     bool same = projectKey == row->target;
     projectKey = row->target;
-    if (same && key == projectKey && !folded.erase(key))
-        folded.insert(key);
+    if (same && key == projectKey)
+        projectTable.toggleBranch(node("projectGrid"), key);
     projectOutput.clear();
     if (!same)
-        view.projectProfiles.set(joined(currentProject()->profiles));
+        view.projectProfiles = joined(currentProject()->profiles);
     projectRows();
 }
 void Desktop::saveProjects()
@@ -216,11 +190,11 @@ void Desktop::loadProjects(Json entries, S select, bool commit)
                 if (!select.empty())
                 {
                     projectKey = select;
-                    view.projectSearch.set("");
+                    view.projectSearch = "";
                 }
                 projectOutput.clear();
                 if (currentProject())
-                    view.projectProfiles.set(joined(currentProject()->profiles));
+                    view.projectProfiles = joined(currentProject()->profiles);
                 if (commit)
                 {
                     saveProjects();
@@ -251,7 +225,7 @@ void Desktop::projectAction(S op)
     }
     if (op == "copy")
     {
-        clipboard(hwnd, view.projectDetails.get());
+        clipboard(hwnd, view.projectDetails.value());
         return;
     }
     if (readingProjects || actions)
@@ -263,7 +237,7 @@ void Desktop::projectAction(S op)
         S key = projectKey;
         for (auto &item : projects)
             entries.push_back(item.metadata());
-        Args profiles = split(view.projectProfiles.get(), ',');
+        Args profiles = split(view.projectProfiles.value(), ',');
         if (op == "import")
         {
             auto chosen = pick(hwnd, false, false, config.value("projectDir", S{}));
@@ -276,7 +250,7 @@ void Desktop::projectAction(S op)
                 {
                     projectKey = key;
                     projectRows();
-                    view.projectProfiles.set(joined(project.profiles));
+                    view.projectProfiles = joined(project.profiles);
                     return;
                 }
             entries.push_back(Json{{"files", Args{key}}, {"profiles", Args{}}});
@@ -324,10 +298,9 @@ void Desktop::projectAction(S op)
         confirm(t("cp_forget") + "  ·  " + p->name, t("forgetProject"), t("cp_forget"),
                 [this, key = projectKey, name = p->name] {
                     std::erase_if(projects, [&](auto &item) { return item.paths.front() == key; });
-                    folded.erase(key);
                     projectKey.clear();
                     projectOutput.clear();
-                    view.projectProfiles.set("");
+                    view.projectProfiles = "";
                     saveProjects();
                     cli.log.append("[INFO]   Compose   ·   " + name + "   ·   " + t("cp_forget"));
                     projectRows();
@@ -336,7 +309,7 @@ void Desktop::projectAction(S op)
     }
     if (!p->error.empty())
         return;
-    if (joined(split(view.projectProfiles.get(), ',')) != joined(p->profiles))
+    if (joined(split(view.projectProfiles.value(), ',')) != joined(p->profiles))
     {
         problem("@applyProfiles");
         return;
@@ -362,7 +335,7 @@ void Desktop::appendProjectOutput(const S &message)
     }
     if (kind == 6)
     {
-        view.projectDetails.set(projectOutput);
+        view.projectDetails = projectOutput;
         if (projectJob == "logs")
             followLogs();
     }

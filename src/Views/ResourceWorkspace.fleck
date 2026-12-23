@@ -1,92 +1,95 @@
-<UserControl xmlns="urn:sunfleck:v1" Class="ResourceWorkspace" Namespace="urn:wslc:views">
+<UserControl xmlns:views="urn:wslc:views" xmlns="urn:sunfleck:v1" Class="ResourceWorkspace" Namespace="urn:wslc:views">
   <Grid Id="workspace" RowDefinitions="*,8,Auto" Spacing="0">
-    <Border Id="top" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8" Visibility="{Binding view.resourceListVisibility}">
+    <Border Id="top" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="8" Visibility="{Binding view.resourceListVisibility}">
       <Grid RowDefinitions="34,34,*,30" Spacing="6">
         <Grid ColumnDefinitions="68,*,170,120" Spacing="6">
-          <TextBlock Id="searchLabel" Height="26" VerticalAlignment="Center" Text="{Binding view.searchLabel}"/>
+          <TextBlock Id="searchLabel" Height="26" VerticalAlignment="Center" Text="{DynamicResource Text_search}"/>
           <TextBox Id="filter" Grid.Column="1" Text="{Binding view.resourceSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-          <ToggleButton Id="all" Command="{Binding act_all}" CommandMode="Sync" Text="{Binding view.allCaption}" Grid.Column="2" Visibility="{Binding view.showAllActionVisibility}"/>
-          <ToggleButton Id="prune" Command="{Binding act_prune}" CommandMode="Sync" Text="{Binding view.pruneCaption}" Grid.Column="3" Visibility="{Binding view.pruneActionVisibility}"/>
+          <ToggleButton Id="all" Command="{Binding commands.all}" CommandMode="Sync" Text="{Binding view.allCaption}" Grid.Column="2" Visibility="{Binding view.containersVisibility}"/>
+          <ToggleButton Id="prune" Command="{Binding commands.prune}" CommandMode="Sync" Text="{DynamicResource Text_prune}" Grid.Column="3" Visibility="{Binding view.startAndPruneVisibility}"/>
         </Grid>
         <Flex Grid.Row="1" Spacing="5">
-          <Grid Id="startBox" Spacing="0" Visibility="{Binding view.startActionVisibility}">
-            <ToggleButton Id="start" Command="{Binding act_start}" CommandMode="Sync" Text="{Binding view.startCaption}" />
+          <Grid Id="startBox" Spacing="0" Visibility="{Binding view.startAndPruneVisibility}">
+            <ToggleButton Id="start" Command="{Binding commands.start}" CommandMode="Sync" Text="{Binding view.startCaption}" />
             <TextBlock Id="startGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="stopBox" Spacing="0" Visibility="{Binding view.containerActionsVisibility}">
-            <ToggleButton Id="stop" Command="{Binding act_stop}" CommandMode="Sync" Text="{Binding view.stopCaption}" />
+          <Grid Id="stopBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="stop" Command="{Binding commands.stop}" CommandMode="Sync" Text="{DynamicResource Icon_stop}" />
             <TextBlock Id="stopGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="restartBox" Spacing="0" Visibility="{Binding view.containerActionsVisibility}">
-            <ToggleButton Id="restart" Command="{Binding act_restart}" CommandMode="Sync" Text="{Binding view.restartCaption}" />
+          <Grid Id="restartBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="restart" Command="{Binding commands.restart}" CommandMode="Sync" Text="{DynamicResource Icon_restart}" />
             <TextBlock Id="restartGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="terminalBox" Spacing="0" Visibility="{Binding view.containerActionsVisibility}">
-            <ToggleButton Id="terminal" Command="{Binding act_terminal}" CommandMode="Sync" Text="{Binding view.terminalCaption}" />
+          <Grid Id="terminalBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="terminal" Command="{Binding commands.terminal}" CommandMode="Sync" Text="{DynamicResource Icon_terminal}" />
             <TextBlock Id="terminalGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="tagBox" Spacing="0" Visibility="{Binding view.tagActionVisibility}">
-            <ToggleButton Id="tag" Command="{Binding act_tag}" CommandMode="Sync" Text="{Binding view.tagCaption}" />
+          <Grid Id="tagBox" Spacing="0" Visibility="{Binding view.imagesVisibility}">
+            <ToggleButton Id="tag" Command="{Binding commands.tag}" CommandMode="Sync" Text="{DynamicResource Icon_tag}" />
             <TextBlock Id="tagGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
           <Grid Id="inspectBox" Spacing="0">
-            <ToggleButton Id="inspect" Command="{Binding act_inspect}" CommandMode="Sync" Text="{Binding view.inspectCaption}" />
+            <ToggleButton Id="inspect" Command="{Binding commands.inspect}" CommandMode="Sync" Text="{DynamicResource Icon_inspect}" />
             <TextBlock Id="inspectGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="killBox" Spacing="0" Visibility="{Binding view.containerActionsVisibility}">
-            <ToggleButton Id="kill" Command="{Binding act_kill}" CommandMode="Sync" Text="{Binding view.killCaption}" />
+          <Grid Id="killBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="kill" Command="{Binding commands.kill}" CommandMode="Sync" Text="{DynamicResource Icon_kill}" />
             <TextBlock Id="killGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
           <Grid Id="removeBox" Spacing="0">
-            <ToggleButton Id="remove" Command="{Binding act_remove}" CommandMode="Sync" Text="{Binding view.removeCaption}" />
+            <ToggleButton Id="remove" Command="{Binding commands.remove}" CommandMode="Sync" Text="{DynamicResource Icon_remove}" />
             <TextBlock Id="removeGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
         </Flex>
         <Grid Grid.Row="2" Spacing="0">
-          <Border Id="mainFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
-            <Border Id="mainHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+          <Border Id="mainFrame" BorderBrush="{DynamicResource GridBorder}" BorderThickness="1" Padding="4">
+            <Border Id="mainHead" Background="{DynamicResource GridHeading}" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
           </Border>
           <Grid Spacing="0" Margin="5">
-            <DataGrid Id="main" ItemsSource="{Binding resourceItems}"/>
-            <Border Id="mainRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+            <views:ContainerGrid Id="containerGridView" Visibility="{Binding view.containersVisibility}"/>
+            <views:ImageGrid Id="imageGridView" Visibility="{Binding view.imagesVisibility}"/>
+            <views:VolumeGrid Id="volumeGridView" Visibility="{Binding view.volumeGridVisibility}"/>
+            <views:NetworkGrid Id="networkGridView" Visibility="{Binding view.networkGridVisibility}"/>
+            <Grid Id="mainDividers" Height="16" Margin="0,6,0,0" VerticalAlignment="Top" ClipToBounds="true" IsHitTestVisible="false"/>
+            <Border Id="mainRule" Background="{DynamicResource GridRule}" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
           </Grid>
-          <Canvas Id="mainBars" Margin="0,33,5,5" ClipToBounds="true" IsHitTestVisible="false"/>
         </Grid>
         <TextBlock Id="count" Grid.Row="3" Height="30" VerticalAlignment="Center" Text="{Binding view.resourceCountText}"/>
       </Grid>
     </Border>
     <Grid Id="splitter" Grid.Row="1" Spacing="0" Visibility="{Binding view.detailsSplitterVisibility}">
-      <Border Id="grip" CornerRadius="2" Background="#AEBACC" Height="4" Width="44" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Border Id="grip" Background="{DynamicResource SplitterGrip}" CornerRadius="2" Height="4" Width="44" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Grid>
-    <Border Id="detail" Grid.Row="2" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8" Visibility="{Binding view.resourceDetailsVisibility}">
+    <Border Id="detail" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" Grid.Row="2" CornerRadius="12" BorderThickness="1" Padding="8" Visibility="{Binding view.resourceDetailsVisibility}">
       <Grid RowDefinitions="34,*" Spacing="8">
         <Flex Spacing="4">
           <Grid Id="overviewBox" Spacing="0">
-            <ToggleButton Id="overview" Command="{Binding act_overview}" CommandMode="Sync" Text="{Binding view.overviewCaption}" />
+            <ToggleButton Id="overview" Command="{Binding commands.overview}" CommandMode="Sync" Text="{DynamicResource Tab_overview}" />
             <TextBlock Id="overviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="logsBox" Spacing="0" Visibility="{Binding view.containerDetailTabsVisibility}">
-            <ToggleButton Id="logs" Command="{Binding act_logs}" CommandMode="Sync" Text="{Binding view.logsCaption}" />
+          <Grid Id="logsBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="logs" Command="{Binding commands.logs}" CommandMode="Sync" Text="{DynamicResource Tab_logs}" />
             <TextBlock Id="logsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="filesBox" Spacing="0" Visibility="{Binding view.containerDetailTabsVisibility}">
-            <ToggleButton Id="files" Command="{Binding act_files}" CommandMode="Sync" Text="{Binding view.filesCaption}" />
+          <Grid Id="filesBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="files" Command="{Binding commands.files}" CommandMode="Sync" Text="{DynamicResource Tab_files}" />
             <TextBlock Id="filesGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
-          <Grid Id="statsBox" Spacing="0" Visibility="{Binding view.containerDetailTabsVisibility}">
-            <ToggleButton Id="stats" Command="{Binding act_stats}" CommandMode="Sync" Text="{Binding view.statsCaption}" />
+          <Grid Id="statsBox" Spacing="0" Visibility="{Binding view.containersVisibility}">
+            <ToggleButton Id="stats" Command="{Binding commands.stats}" CommandMode="Sync" Text="{DynamicResource Tab_stats}" />
             <TextBlock Id="statsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
           <Grid Id="rawBox" Spacing="0">
-            <ToggleButton Id="raw" Command="{Binding act_raw}" CommandMode="Sync" Text="{Binding view.rawCaption}" />
+            <ToggleButton Id="raw" Command="{Binding commands.raw}" CommandMode="Sync" Text="{DynamicResource Tab_inspect}" />
             <TextBlock Id="rawGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
           </Grid>
           <Grid Id="maxBox" Width="44" Weight="0" Spacing="0">
-            <ToggleButton Id="max" Command="{Binding act_max}" CommandMode="Sync" Text=""/>
+            <ToggleButton Id="max" Command="{Binding commands.max}" CommandMode="Sync" Text=""/>
             <TextBlock Id="maxGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="{Binding view.maxGlyph}" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
           </Grid>
           <Grid Id="closeBox" Width="40" Weight="0" Spacing="0">
-            <ToggleButton Id="close" Command="{Binding act_close}" CommandMode="Sync" Text=""/>
+            <ToggleButton Id="close" Command="{Binding commands.close}" CommandMode="Sync" Text=""/>
             <TextBlock Id="closeGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
           </Grid>
         </Flex>
@@ -95,50 +98,50 @@
           <ScrollView Id="statsScroll" Visibility="{Binding view.statsContentVisibility}">
             <Grid Id="statsContent" Height="248" RowDefinitions="*,70,26" Spacing="7">
               <Grid ColumnDefinitions="*,*" Spacing="8">
-                <Border Id="cpuCard" BorderThickness="1" Padding="10">
+                <Border Id="cpuCard" Background="{DynamicResource MetricFill}" BorderBrush="{DynamicResource MetricBorder}" BorderThickness="1" Padding="10">
                   <Grid RowDefinitions="32,*" Spacing="6">
                     <Grid ColumnDefinitions="Auto,*,Auto" Spacing="12">
                       <TextBlock Id="cpuLabel" Text="CPU" FontWeight="Bold" VerticalAlignment="Center"/>
-                      <TextBlock Id="cpuValue" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding view.cpuValue}"/>
-                      <TextBlock Id="cpuPeak" Grid.Column="2" FontSize="13" VerticalAlignment="Center" Text="{Binding view.cpuPeak}"/>
+                      <TextBlock Id="cpuValue" Foreground="{DynamicResource CpuText}" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding view.cpuValue}"/>
+                      <TextBlock Id="cpuPeak" Foreground="{DynamicResource SecondaryText}" Grid.Column="2" FontSize="13" VerticalAlignment="Center" Text="{Binding view.cpuPeak}"/>
                     </Grid>
                     <Image Id="cpuChart" Grid.Row="1"/>
                   </Grid>
                 </Border>
-                <Border Grid.Column="1" Id="memCard" BorderThickness="1" Padding="10">
+                <Border Grid.Column="1" Id="memCard" Background="{DynamicResource MetricFill}" BorderBrush="{DynamicResource MetricBorder}" BorderThickness="1" Padding="10">
                   <Grid RowDefinitions="32,*" Spacing="6">
                     <Grid ColumnDefinitions="Auto,*,Auto" Spacing="12">
-                      <TextBlock Id="memLabel" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding view.memLabel}"/>
-                      <TextBlock Id="memValue" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding view.memValue}"/>
-                      <TextBlock Id="memUsage" Grid.Column="2" FontSize="13" VerticalAlignment="Center" Text="{Binding view.memUsage}"/>
+                      <TextBlock Id="memLabel" FontWeight="Bold" VerticalAlignment="Center" Text="{DynamicResource Text_memory}"/>
+                      <TextBlock Id="memValue" Foreground="{DynamicResource MemoryText}" Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding view.memValue}"/>
+                      <TextBlock Id="memUsage" Foreground="{DynamicResource SecondaryText}" Grid.Column="2" FontSize="13" VerticalAlignment="Center" Text="{Binding view.memUsage}"/>
                     </Grid>
                     <Image Id="memChart" Grid.Row="1"/>
                   </Grid>
                 </Border>
               </Grid>
               <Grid Grid.Row="1" ColumnDefinitions="2*,2*,*" Spacing="8">
-                <Border Id="netCard" BorderThickness="1" Padding="8">
+                <Border Id="netCard" Background="{DynamicResource MetricFill}" BorderBrush="{DynamicResource MetricBorder}" BorderThickness="1" Padding="8">
                   <Grid RowDefinitions="22,*" Spacing="1">
-                    <TextBlock Id="netLabel" FontSize="13" Text="{Binding view.netLabel}"/>
+                    <TextBlock Id="netLabel" Foreground="{DynamicResource SecondaryText}" FontSize="13" Text="{DynamicResource Text_netLabel}"/>
                     <TextBlock Id="netValue" Grid.Row="1" FontSize="17" FontWeight="Bold" Text="{Binding view.netValue}"/>
                   </Grid>
                 </Border>
-                <Border Id="diskCard" Grid.Column="1" BorderThickness="1" Padding="8">
+                <Border Id="diskCard" Background="{DynamicResource MetricFill}" BorderBrush="{DynamicResource MetricBorder}" Grid.Column="1" BorderThickness="1" Padding="8">
                   <Grid RowDefinitions="22,*" Spacing="1">
-                    <TextBlock Id="diskLabel" FontSize="13" Text="{Binding view.diskLabel}"/>
+                    <TextBlock Id="diskLabel" Foreground="{DynamicResource SecondaryText}" FontSize="13" Text="{DynamicResource Text_diskLabel}"/>
                     <TextBlock Id="diskValue" Grid.Row="1" FontSize="17" FontWeight="Bold" Text="{Binding view.diskValue}"/>
                   </Grid>
                 </Border>
-                <Border Id="pidCard" Grid.Column="2" BorderThickness="1" Padding="8">
+                <Border Id="pidCard" Background="{DynamicResource MetricFill}" BorderBrush="{DynamicResource MetricBorder}" Grid.Column="2" BorderThickness="1" Padding="8">
                   <Grid RowDefinitions="22,*" Spacing="1">
-                    <TextBlock Id="pidLabel" FontSize="13" Text="{Binding view.pidLabel}"/>
+                    <TextBlock Id="pidLabel" Foreground="{DynamicResource SecondaryText}" FontSize="13" Text="{DynamicResource Text_pidLabel}"/>
                     <TextBlock Id="pidValue" Grid.Row="1" FontSize="17" FontWeight="Bold" Text="{Binding view.pidValue}"/>
                   </Grid>
                 </Border>
               </Grid>
               <Grid Grid.Row="2" ColumnDefinitions="*,100" Spacing="6">
-                <TextBlock Id="statsHint" FontSize="13" VerticalAlignment="Center" Text="{Binding view.statsHint}"/>
-                <ToggleButton Grid.Column="1" Id="copyStats" Command="{Binding act_copyStats}" CommandMode="Sync" Text="{Binding view.copyStatsCaption}"/>
+                <TextBlock Id="statsHint" Foreground="{DynamicResource SecondaryText}" FontSize="13" VerticalAlignment="Center" Text="{Binding view.statsHint}"/>
+                <ToggleButton Grid.Column="1" Id="copyStats" Command="{Binding commands.copyStats}" CommandMode="Sync" Text="{DynamicResource Text_copy}"/>
               </Grid>
             </Grid>
           </ScrollView>
@@ -146,120 +149,120 @@
         <Grid Id="viewer" Grid.Row="1" RowDefinitions="36,*" Spacing="6" Visibility="{Binding view.detailViewerVisibility}">
           <Flex Spacing="5">
             <TextBox Id="find" Text="{Binding view.detailSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            <ToggleButton Id="pause" Command="{Binding act_pause}" CommandMode="Sync" Text="{Binding view.pauseCaption}" Visibility="{Binding view.pauseLogsVisibility}"/>
-            <ToggleButton Id="timestamps" Command="{Binding act_timestamps}" CommandMode="Sync" Text="{Binding view.timestampsCaption}" Visibility="{Binding view.timestampsVisibility}"/>
-            <ToggleButton Id="followContainer" Command="{Binding act_followContainer}" CommandMode="Sync" Text="{Binding view.followContainerCaption}" Visibility="{Binding view.followContainerVisibility}"/>
-            <ToggleButton Id="copy" Command="{Binding act_copy}" CommandMode="Sync" Text="{Binding view.copyCaption}" />
+            <ToggleButton Id="pause" Command="{Binding commands.pause}" CommandMode="Sync" Text="{Binding view.pauseCaption}" Visibility="{Binding view.logControlsVisibility}"/>
+            <ToggleButton Id="timestamps" Command="{Binding commands.timestamps}" CommandMode="Sync" Text="{Binding view.timestampsCaption}" Visibility="{Binding view.logControlsVisibility}"/>
+            <ToggleButton Id="followContainer" Command="{Binding commands.followContainer}" CommandMode="Sync" Text="{DynamicResource Text_autoScroll}" Visibility="{Binding view.logControlsVisibility}"/>
+            <ToggleButton Id="copy" Command="{Binding commands.copy}" CommandMode="Sync" Text="{DynamicResource Text_copy}" />
           </Flex>
           <ScrollView Id="containerScroll" Grid.Row="1">
             <Grid>
               <TextBlock Id="outputMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.detailText}"/>
-              <TextArea Id="output" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.detailText, Mode=OneWay}"/>
+              <TextBox AcceptsReturn="true" Id="output" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.detailText, Mode=OneWay}"/>
             </Grid>
           </ScrollView>
         </Grid>
         <Grid Grid.Row="1" Id="browser" RowDefinitions="32,32,*,30,Auto" Spacing="5" Visibility="{Binding view.fileBrowserVisibility}">
           <Grid ColumnDefinitions="36,36,36,36,*,76,38" Spacing="4">
             <Grid Id="backBox" Grid.Column="0" Spacing="0">
-              <ToggleButton Id="back" Command="{Binding act_back}" CommandMode="Sync" Text=""/>
+              <ToggleButton Id="back" Command="{Binding commands.back}" CommandMode="Sync" Text=""/>
               <TextBlock Id="backGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
             </Grid>
             <Grid Id="forwardBox" Grid.Column="1" Spacing="0">
-              <ToggleButton Id="forward" Command="{Binding act_forward}" CommandMode="Sync" Text=""/>
+              <ToggleButton Id="forward" Command="{Binding commands.forward}" CommandMode="Sync" Text=""/>
               <TextBlock Id="forwardGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
             </Grid>
             <Grid Id="upBox" Grid.Column="2" Spacing="0">
-              <ToggleButton Id="up" Command="{Binding act_up}" CommandMode="Sync" Text=""/>
+              <ToggleButton Id="up" Command="{Binding commands.up}" CommandMode="Sync" Text=""/>
               <TextBlock Id="upGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
             </Grid>
             <Grid Id="reloadBox" Grid.Column="3" Spacing="0">
-              <ToggleButton Id="reload" Command="{Binding act_reload}" CommandMode="Sync" Text=""/>
+              <ToggleButton Id="reload" Command="{Binding commands.reload}" CommandMode="Sync" Text=""/>
               <TextBlock Id="reloadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
             </Grid>
             <TextBox Id="path" Grid.Column="4" Text="{Binding view.filePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-            <Button Id="go" Command="{Binding act_go}" CommandMode="Sync" Content="{Binding view.goCaption}" Grid.Column="5"/>
+            <Button Id="go" Command="{Binding commands.go}" CommandMode="Sync" Content="{DynamicResource Text_go}" Grid.Column="5"/>
             <Grid Id="crumbBox" Grid.Column="6" Spacing="0">
-              <ToggleButton Id="crumb" Command="{Binding act_crumb}" CommandMode="Sync" Text=""/>
+              <ToggleButton Id="crumb" Command="{Binding commands.crumb}" CommandMode="Sync" Text=""/>
               <TextBlock Id="crumbGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
             </Grid>
           </Grid>
           <Flex Grid.Row="1" Spacing="4">
             <Grid Id="openBox" Spacing="0">
-              <ToggleButton Id="open" Command="{Binding act_open}" CommandMode="Sync" Text="{Binding view.openCaption}" />
+              <ToggleButton Id="open" Command="{Binding commands.open}" CommandMode="Sync" Text="{DynamicResource Icon_open}" />
               <TextBlock Id="openGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="uploadBox" Spacing="0">
-              <Button Id="upload" Command="{Binding act_upload}" CommandMode="Sync" Content="{Binding view.uploadCaption}" />
+              <Button Id="upload" Command="{Binding commands.upload}" CommandMode="Sync" Content="{DynamicResource Icon_upload}" />
               <TextBlock Id="uploadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="uploadDirBox" Spacing="0">
-              <ToggleButton Id="uploadDir" Command="{Binding act_uploadDir}" CommandMode="Sync" Text="{Binding view.uploadDirCaption}" />
+              <ToggleButton Id="uploadDir" Command="{Binding commands.uploadDir}" CommandMode="Sync" Text="{DynamicResource Icon_uploadDir}" />
               <TextBlock Id="uploadDirGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="downloadBox" Spacing="0">
-              <ToggleButton Id="download" Command="{Binding act_download}" CommandMode="Sync" Text="{Binding view.downloadCaption}" />
+              <ToggleButton Id="download" Command="{Binding commands.download}" CommandMode="Sync" Text="{DynamicResource Icon_download}" />
               <TextBlock Id="downloadGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="hiddenBox" Spacing="0">
-              <ToggleButton Id="hidden" Command="{Binding act_hidden}" CommandMode="Sync" Text="{Binding view.hiddenCaption}" />
+              <ToggleButton Id="hidden" Command="{Binding commands.hidden}" CommandMode="Sync" Text="{DynamicResource Icon_hidden}" />
               <TextBlock Id="hiddenGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="jobsBox" Spacing="0">
-              <ToggleButton Id="jobs" Command="{Binding act_jobs}" CommandMode="Sync" Text="{Binding view.jobsCaption}" />
+              <ToggleButton Id="jobs" Command="{Binding commands.jobs}" CommandMode="Sync" Text="{DynamicResource Icon_jobs}" />
               <TextBlock Id="jobsGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
             <Grid Id="cancelBox" Spacing="0">
-              <ToggleButton Id="cancel" Command="{Binding act_cancel}" CommandMode="Sync" Text="{Binding view.cancelCaption}" />
+              <ToggleButton Id="cancel" Command="{Binding commands.cancel}" CommandMode="Sync" Text="{DynamicResource Icon_cancel}" />
               <TextBlock Id="cancelGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="30" HorizontalAlignment="Left"/>
             </Grid>
           </Flex>
           <Grid Grid.Row="2" Id="fileBody" ColumnDefinitions="*,0" Spacing="4">
             <Grid Spacing="0">
-              <Border Id="fileFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
-                <Border Id="fileHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+              <Border Id="fileFrame" BorderBrush="{DynamicResource GridBorder}" BorderThickness="1" Padding="4">
+                <Border Id="fileHead" Background="{DynamicResource GridHeading}" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
               </Border>
               <Grid Spacing="0" Margin="5">
-                <DataGrid Id="fileGrid" ItemsSource="{Binding fileItems}"/>
-                <Border Id="fileRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+                <views:FileGrid Id="fileGridView"/>
+                <Grid Id="fileDividers" Height="16" Margin="0,6,0,0" VerticalAlignment="Top" ClipToBounds="true" IsHitTestVisible="false"/>
+                <Border Id="fileRule" Background="{DynamicResource GridRule}" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
               </Grid>
-              <Canvas Id="fileGridBars" Margin="0,33,5,5" ClipToBounds="true" IsHitTestVisible="false"/>
             </Grid>
             <Grid Grid.Column="1" Id="previewBox" RowDefinitions="34,*" Spacing="3" Visibility="{Binding view.filePreviewVisibility}">
               <Flex>
                 <TextBox Id="previewFind" Text="{Binding view.filePreviewSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                <ToggleButton Id="copyPreview" Command="{Binding act_copyPreview}" CommandMode="Sync" Text="{Binding view.copyPreviewCaption}" />
+                <ToggleButton Id="copyPreview" Command="{Binding commands.copyPreview}" CommandMode="Sync" Text="{DynamicResource Text_copy}" />
                 <Grid Id="expandPreviewBox" Width="38" Weight="0" Spacing="0">
-                  <ToggleButton Id="expandPreview" Command="{Binding act_expandPreview}" CommandMode="Sync" Text=""/>
+                  <ToggleButton Id="expandPreview" Command="{Binding commands.expandPreview}" CommandMode="Sync" Text=""/>
                   <TextBlock Id="expandPreviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
                 </Grid>
                 <Grid Id="hidePreviewBox" Width="38" Weight="0" Spacing="0">
-                  <ToggleButton Id="hidePreview" Command="{Binding act_hidePreview}" CommandMode="Sync" Text=""/>
+                  <ToggleButton Id="hidePreview" Command="{Binding commands.hidePreview}" CommandMode="Sync" Text=""/>
                   <TextBlock Id="hidePreviewGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="16" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
                 </Grid>
               </Flex>
               <ScrollView Grid.Row="1">
                 <Grid>
                   <TextBlock Id="previewMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.filePreviewText}"/>
-                  <TextArea Id="preview" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.filePreviewText, Mode=OneWay}"/>
+                  <TextBox AcceptsReturn="true" Id="preview" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.filePreviewText, Mode=OneWay}"/>
                 </Grid>
               </ScrollView>
             </Grid>
           </Grid>
           <TextBlock Grid.Row="3" Id="fileInfo" Text="{Binding view.fileInfo}"/>
-          <Border Id="transfers" Grid.Row="4" Height="118" Padding="5" BorderThickness="1" Visibility="{Binding view.transferListVisibility}">
+          <Border Id="transfers" Background="{DynamicResource PanelFill}" BorderBrush="{DynamicResource PanelBorder}" Grid.Row="4" Height="118" Padding="5" BorderThickness="1" Visibility="{Binding view.transferListVisibility}">
             <Grid RowDefinitions="*,28" Spacing="4">
               <ScrollView>
                 <Grid>
                   <TextBlock Id="tasksMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" TextWrapping="Wrap" Text="{Binding view.transferSummary}"/>
-                  <TextArea Id="tasks" TextWrapping="Wrap" Text="{Binding view.transferSummary, Mode=OneWay}"/>
+                  <TextBox AcceptsReturn="true" Id="tasks" TextWrapping="Wrap" Text="{Binding view.transferSummary, Mode=OneWay}"/>
                 </Grid>
               </ScrollView>
               <Flex Grid.Row="1" HorizontalAlignment="Right" Spacing="5">
-                <ToggleButton Id="retry" Width="72" Weight="0" Command="{Binding act_retry}" CommandMode="Sync" Text="{Binding view.retryCaption}"/>
-                <ToggleButton Id="cancelAll" Width="100" Weight="0" Command="{Binding act_cancelAll}" CommandMode="Sync" Text="{Binding view.cancelAllCaption}"/>
-                <ToggleButton Id="openDir" Width="110" Weight="0" Command="{Binding act_openDir}" CommandMode="Sync" Text="{Binding view.openDirCaption}"/>
-                <ToggleButton Id="clearTransfers" Width="100" Weight="0" Command="{Binding act_clearTransfers}" CommandMode="Sync" Text="{Binding view.clearTransfersCaption}"/>
-                <ToggleButton Id="closeTransfers" Width="68" Weight="0" Command="{Binding act_closeTransfers}" CommandMode="Sync" Text="{Binding view.closeTransfersCaption}"/>
+                <ToggleButton Id="retry" Width="72" Weight="0" Command="{Binding commands.retry}" CommandMode="Sync" Text="{DynamicResource Text_retry}"/>
+                <ToggleButton Id="cancelAll" Width="100" Weight="0" Command="{Binding commands.cancelAll}" CommandMode="Sync" Text="{DynamicResource Text_cancelAll}"/>
+                <ToggleButton Id="openDir" Width="110" Weight="0" Command="{Binding commands.openDir}" CommandMode="Sync" Text="{DynamicResource Text_openDir}"/>
+                <ToggleButton Id="clearTransfers" Width="100" Weight="0" Command="{Binding commands.clearTransfers}" CommandMode="Sync" Text="{DynamicResource Text_clearTransfers}"/>
+                <ToggleButton Id="closeTransfers" Width="68" Weight="0" Command="{Binding commands.closeTransfers}" CommandMode="Sync" Text="{DynamicResource Text_closeTransfers}"/>
               </Flex>
             </Grid>
           </Border>

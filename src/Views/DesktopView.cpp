@@ -26,6 +26,12 @@ sunfleck::Node Desktop::node(const S &id)
         return remember(app.findFleckNode(id.c_str()));
     }
 
+    // Each grid is a nested UserControl with its own name scope.
+    if (std::ranges::find(gridIds, id) != std::end(gridIds))
+    {
+        return remember(sunfleck::FrameworkElement(node(id + "View")).findNode(id.c_str()));
+    }
+
     // Names inside a UserControl are local to its instance.
     for (const auto scope : {"navigationView", "resourcesView", "projectsView", "preferencesView",
                              "actionFormView", "statusView", "promptView"})

@@ -45,7 +45,7 @@ void Desktop::statusColors()
 void Desktop::notice(S msg, bool failed)
 {
     noticeFailed = failed;
-    view.statusMessage.set((failed ? "⚠  " : "") + firstLine(error(msg)));
+    view.statusMessage = (failed ? "⚠  " : "") + firstLine(error(msg));
     statusColors();
 }
 
@@ -62,7 +62,7 @@ void Desktop::problem(S msg, S brief, S context)
     notice(msg, true);
     // Keep arbitrary stderr, configuration and file contents out of the runtime log.
     if (context.empty())
-        context = view.windowTitle.get() + "   ·   ";
+        context = view.windowTitle.value() + "   ·   ";
     cli.log.append("[ERROR]   " + context +
                    (msg.starts_with("@") && lang.contains(msg.substr(1)) ? error(msg) : t("failed")));
     prompt({t("error"), brief.empty() ? firstLine(error(msg)) : brief, t("close"), {}});
@@ -89,14 +89,12 @@ void Desktop::presentPrompt()
     bool ask = bool(item.reply);
     bool files = item.conflict;
     endResize();
-    resizing.clear();
-    hoverRow = 0;
     node("shell").setEnabled(false);
     // Apply visibility before moving keyboard focus into the prompt.
-    view.promptVisibility.set(true);
-    view.promptTitle.set(item.title);
-    view.promptMessage.set(item.message);
-    view.promptIcon.set(ask ? "\ue7ba" : "\ue783");
+    view.promptVisibility = visibility(true);
+    view.promptTitle = item.title;
+    view.promptMessage = item.message;
+    view.promptIcon = ask ? "\ue7ba" : "\ue783";
     paint(*this, "modalIcon", UI_PROPERTY_FOREGROUND,
           ask ? (darkUI ? 0xffcf70 : 0x975600) : (darkUI ? 0xffaaa8 : 0xb10e1c));
     node("modalCard").setHeight(files ? 270 : 236);
@@ -107,17 +105,13 @@ void Desktop::presentPrompt()
                         {UI_GRID_PIXELS, 36}},
                        {{UI_GRID_STAR, 1}});
     node("modalAll").setValue(0);
-    view.promptApplyAllCaption.set(t("applyAll"));
     showPromptNode(*this, "modalAll", files);
-    view.promptAcceptCaption.set(item.accept);
+    view.promptAcceptCaption = item.accept;
     for (auto id : {"modalRename", "modalSkip", "modalCancel"})
     {
         node(id).setValue(0);
         showPromptNode(*this, id, S(id) == "modalCancel" ? ask : files);
     }
-    view.promptSkipCaption.set(t("skip"));
-    view.promptRenameCaption.set(t("rename"));
-    view.promptCancelCaption.set(t("cancel"));
     ui_grid_track hidden{UI_GRID_PIXELS, 0}, visible{UI_GRID_STAR, 1};
     node("modalButtons").setWidth(files ? 460 : ask ? 264 : 144);
     node("modalButtons")
@@ -137,7 +131,7 @@ void Desktop::answer(Choice choice)
         presentPrompt();
     else
     {
-        view.promptVisibility.set(false);
+        view.promptVisibility = visibility(false);
         node("shell").setEnabled(true);
     }
     if (item.reply)

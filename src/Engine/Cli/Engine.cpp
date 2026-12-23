@@ -19,8 +19,8 @@ Rows parseRows(int kind, const S &data)
         {
             r.name = f("Names");
             r.running = f("State") == "running";
-            r.cells = {r.name, f("Image"), f("Status"),    "—",
-                       "—",    f("Ports"), f("CreatedAt"), id.substr(0, 12)};
+            r.data = ContainerRow{r.name, f("Image"), f("Status"), "—", "—",
+                                  f("Ports"), f("CreatedAt"), id.substr(0, 12)};
         }
         if (kind == 1)
         {
@@ -29,22 +29,20 @@ Rows parseRows(int kind, const S &data)
                            : repo + (tag.empty() || tag == "<none>" ? "" : ":" + tag);
             r.name = r.target;
             r.key = id + "|" + r.target;
-            r.cells = {repo,
-                       tag,
-                       id.substr(id.starts_with("sha256:") ? 7 : 0, 12),
-                       f("Size"),
-                       f("Containers"),
-                       f("CreatedAt")};
+            r.data = ImageRow{repo, tag, id.substr(id.starts_with("sha256:") ? 7 : 0, 12),
+                              f("Size"), f("Containers"), f("CreatedAt")};
         }
         if (kind == 2)
         {
             r.key = r.target = name;
-            r.cells = {name, f("Driver"), f("Scope"), f("Mountpoint"), f("UsedBy")};
+            r.data = VolumeRow{name, f("Driver"), f("Scope"), f("Mountpoint"), f("UsedBy")};
         }
         if (kind == 3)
+        {
             r.target = name;
-        if (kind == 3)
-            r.cells = {name, f("Driver"), f("Scope"), id.substr(0, 12), f("IPv4"), f("IPv6"), f("CreatedAt")};
+            r.data = NetworkRow{name, f("Driver"), f("Scope"), id.substr(0, 12),
+                                f("IPv4"), f("IPv6"), f("CreatedAt")};
+        }
         if ((kind != 2 && id.empty()) || r.key.empty())
             throw std::runtime_error("@badList");
         rows.push_back(std::move(r));
@@ -66,18 +64,23 @@ Rows query(IProcessRunner &cli, int kind, Stop stop)
             for (auto &ctr : ctrs)
                 for (auto &mount : split(field(ctr.raw, "Mounts"), ','))
                     if (mount == row.name)
-                        row.cells[4] += (row.cells[4].empty() ? "" : ", ") + ctr.name;
+                    {
+                        auto &used = std::get<VolumeRow>(row.data).used;
+                        used += (used.empty() ? "" : ", ") + ctr.name;
+                    }
     }
     return rows;
 }
-static void checkArg(const S &s)
+bool ActionFields::validTarget() const
 {
-    if (s.empty() || s.front() == '-' || s.find_first_of("\r\n") != S::npos)
-        throw std::invalid_argument("@invalid");
+    const auto text = trim(target);
+    return !text.empty() && text.front() != '-' && text.find_first_of("\r\n") == S::npos;
 }
-Args runArgs(const Args &v, bool create, bool redact)
+Args runArgs(const ActionFields &fields, bool create, bool redact)
 {
-    checkArg(v.at(0));
+    const S image = trim(fields.target);
+    if (!fields.validTarget())
+        throw std::invalid_argument("@invalid");
     Args a{"container", create ? "create" : "run"};
     if (!create)
         a.push_back("--detach");
@@ -88,8 +91,8 @@ Args runArgs(const Args &v, bool create, bool redact)
             a.push_back(val);
         }
     };
-    append("name", v.at(1));
-    for (auto p : split(v.at(3), ';'))
+    append("name", trim(fields.name));
+    for (auto p : split(trim(fields.ports), ';'))
     {
         auto k = p.find('/');
         if (k != S::npos && p.substr(k) != "/tcp" && p.substr(k) != "/udp")
@@ -104,34 +107,35 @@ Args runArgs(const Args &v, bool create, bool redact)
                 throw std::invalid_argument("@ports");
         append("publish", p);
     }
-    for (auto &e : split(v.at(4), ';'))
+    for (auto &e : split(trim(fields.environment), ';'))
     {
         auto pos = e.find('=');
         if (!pos || pos == S::npos)
             throw std::invalid_argument("@invalid");
         append("env", redact ? e.substr(0, pos + 1) + "***" : e);
     }
-    for (auto &m : split(v.at(5), ';'))
+    for (auto &m : split(trim(fields.volumes), ';'))
     {
         if (m.find(":/", 1) == S::npos)
             throw std::invalid_argument("@invalid");
         append("volume", m);
     }
-    append("network", v.at(6));
-    append("workdir", v.at(7));
-    append("user", v.at(8));
-    append("restart", v.at(9));
-    if (v.at(10) == "1")
+    append("network", trim(fields.network));
+    append("workdir", trim(fields.workdir));
+    append("user", trim(fields.user));
+    const S restart = trim(fields.restartPolicy);
+    append("restart", restart);
+    if (fields.removeAfter)
     {
-        if (!v[9].empty() && v[9] != "no")
+        if (!restart.empty() && restart != "no")
             throw std::invalid_argument("@invalid");
         a.push_back("--rm");
     }
-    a.push_back(v[0]);
-    if (!v[2].empty())
+    a.push_back(image);
+    if (auto commandLine = trim(fields.command); !commandLine.empty())
     {
         int count = 0;
-        auto argv = CommandLineToArgvW((L"cmd " + wide(v[2])).c_str(), &count);
+        auto argv = CommandLineToArgvW((L"cmd " + wide(commandLine)).c_str(), &count);
         if (!argv)
             throw std::invalid_argument("@invalid");
         for (int i = 1; i < count; i++)

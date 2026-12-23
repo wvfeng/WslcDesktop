@@ -7,149 +7,6 @@
 #include <sunfleck/fleck_page.hpp>
 
 std::unique_ptr<sunfleck::FleckPage<Desktop>> loadDesktopView(App &app, Desktop &model);
-// DataGrid does not expose a selection model. Resolve realized item labels, not positions:
-// sorting, virtualization and scrolling can all change the index of a visible item.
-bool Desktop::click(int x, int y, bool menu)
-{
-    if (modal() || (kind >= 4 && kind != 6) || !form.empty())
-        return false;
-    // A debug snapshot includes every model, binding and component property.
-    // Reject ordinary buttons/inputs using arranged anchors before building that expensive table snapshot.
-    auto withinTable = [&](const char *grid, const char *footer) {
-        const auto top = node(grid).toWindow({});
-        const auto bottom = node(footer).toWindow({});
-        const auto scale = pixelScale();
-        return x >= top.x * scale && y >= top.y * scale && y < bottom.y * scale;
-    };
-    const bool tableHit = kind == 6 ? withinTable("projectGrid", "profileLabel")
-        : ((!maximized && withinTable("main", "count")) ||
-           (tab == "files" && withinTable("fileGrid", "fileInfo")));
-    if (!tableHit)
-    {
-        return false;
-    }
-    auto data = Json::parse(app.debugSnapshot(), [](int depth, Json::parse_event_t event, Json &v) {
-        if (event != Json::parse_event_t::key)
-            return true;
-        if (depth == 1)
-            return v == "nodes";
-        if (depth == 3)
-            return v == "type" || v == "id" || v == "parent" || v == "text" || v == "fleckId" ||
-                   v == "bounds" || v == "bindings";
-        return true;
-    });
-    auto hit = [&](const Json &j) {
-        auto b = j.at("bounds").get<std::array<int, 4>>();
-        return x >= b[0] && y >= b[1] && x < b[2] && y < b[3];
-    };
-    for (auto &grid : data.at("nodes"))
-    {
-        if (grid["type"] != "DataGrid" || !hit(grid))
-            continue;
-        if (kind == 6)
-        {
-            if (grid["fleckId"] != "projectGrid")
-                continue;
-            double scale = hwnd ? GetDpiForWindow(hwnd) / 96. : 1.;
-            if (y < grid["bounds"][1].get<int>() + 28 * scale)
-                return true;
-            for (auto &item : data["nodes"])
-                if (item["type"] == "ListItem" && item["parent"] == grid["id"] && hit(item))
-                {
-                    S key = item["text"];
-                    post([this, key] {
-                        if (!modal() && kind == 6)
-                            projectSelect(key);
-                    });
-                    return true;
-                }
-            return false;
-        }
-        if (grid["fleckId"] == "projectGrid")
-            continue;
-        bool file = grid["fleckId"] == "fileGrid";
-        if ((file && tab != "files") || (!file && maximized))
-            continue;
-        // Track column actions by binding path, including horizontally scrolled cells.
-        if (!menu)
-        {
-            S first, visual;
-            for (auto &n : data["nodes"])
-                if (n["type"] == "ListItem" && n["parent"] == grid["id"])
-                {
-                    first = n["id"];
-                    break;
-                }
-            if (!first.empty())
-            {
-                for (auto &n : data["nodes"])
-                    if (n["type"] == "Grid" && n["parent"] == first)
-                    {
-                        visual = n["id"];
-                        break;
-                    }
-                auto top = grid["bounds"][1].get<int>();
-                double scale = hwnd ? GetDpiForWindow(hwnd) / 96. : 1.;
-                if (!visual.empty() && y < top + 28 * scale)
-                {
-                    for (auto &n : data["nodes"])
-                        if (n["parent"] == visual && n["type"] == "TextBlock")
-                        {
-                            auto cells = n["bounds"].get<std::array<int, 4>>();
-                            auto path = field(n["bindings"][0], "path");
-                            if (!path.starts_with("c"))
-                                continue;
-                            int index = std::stoi(path.substr(1));
-                            S page = std::to_string(file ? 4 : kind);
-                            if (abs(cells[2] - x) <= 4 * scale)
-                            {
-                                resizing = "width" + page + "_" + std::to_string(index);
-                                widthStart = (cells[2] - cells[0]) / scale;
-                                resizeX = x;
-                                return false;
-                            }
-                            if (x >= cells[0] && x < cells[2])
-                            {
-                                bool desc = config.value("sort" + page, -1) == index &&
-                                            !config.value("desc" + page, false);
-                                config["sort" + page] = index;
-                                config["desc" + page] = desc;
-                                if (!file && kind == 0)
-                                {
-                                    display();
-                                    return true;
-                                }
-                                node(file ? "fileGrid" : "main").sortColumn(index + (file ? 2 : 1), desc);
-                                return true;
-                            }
-                        }
-                }
-            }
-        }
-        for (auto &item : data["nodes"])
-        {
-            if (item["type"] != "ListItem" || item["parent"] != grid["id"] || !hit(item))
-                continue;
-            S key = item["text"];
-            static S previous;
-            static ULONGLONG at = 0;
-            auto now = GetTickCount64();
-            bool twice = key == previous && now - at < GetDoubleClickTime() && !menu;
-            previous = key;
-            at = twice ? 0 : now;
-            bool ctrl = GetKeyState(VK_CONTROL) < 0;
-            post([this, file, key, ctrl, twice, menu] {
-                if (modal())
-                    return;
-                auto &table = file ? files : list;
-                if (std::ranges::any_of(table.rows, [&](auto &r) { return r.key == key; }))
-                    select(file, key, ctrl, twice, menu);
-            });
-            return true;
-        }
-    }
-    return false;
-}
 // The SDK reports arranged bounds in client pixels. Cache the entire gap, not just the grip.
 bool Desktop::onSplitter(POINT pt)
 {
@@ -226,7 +83,7 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
     auto &vm = *reinterpret_cast<Desktop *>(ctx);
     try
     {
-        // TextArea handles Ctrl+C and Ctrl+A itself. Keep output fields read-only on Windows.
+        // Multiline TextBox handles Ctrl+C and Ctrl+A itself. Keep output fields read-only on Windows.
         if (((msg == WM_CHAR && wp != 1 && wp != 3) || (msg == WM_KEYDOWN && wp == VK_DELETE) ||
              msg == WM_CUT || msg == WM_PASTE || msg == WM_CLEAR || msg == WM_UNDO || msg == WM_IME_CHAR ||
              msg == WM_IME_COMPOSITION || msg == WM_IME_STARTCOMPOSITION) && vm.resultHasFocus())
@@ -238,12 +95,16 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
             info->ptMinTrackSize = {MulDiv(960, dpi, 96), MulDiv(640, dpi, 96)};
             return 0;
         }
-        if (msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE || msg == WM_MOUSEWHEEL)
-            vm.hoverRow = 0;
         if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT)
         {
             POINT pt{};
-            if (vm.dragging || (GetCursorPos(&pt) && ScreenToClient(window, &pt) && vm.onSplitter(pt)))
+            const bool client = GetCursorPos(&pt) && ScreenToClient(window, &pt);
+            if (client && !vm.dragging && vm.onColumnDivider(pt))
+            {
+                SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+                return TRUE;
+            }
+            if (vm.dragging || (client && vm.onSplitter(pt)))
             {
                 SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
                 return TRUE;
@@ -287,21 +148,8 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
             vm.post([&vm, logicalWidth, logicalHeight] {
                 vm.clientWidth = logicalWidth;
                 vm.fitHeight(logicalHeight);
-                vm.updatePortWidth();
+                vm.updateGridWidths();
             });
-        }
-        if (msg == WM_LBUTTONUP && !vm.resizing.empty())
-        {
-            const bool port = vm.resizing == "width0_5";
-            vm.config[vm.resizing] = std::clamp(
-                vm.widthStart + (GET_X_LPARAM(lp) - vm.resizeX) * 96. / GetDpiForWindow(window),
-                port ? 220. : 32., port ? 4096. : 2048.);
-            if (port)
-            {
-                vm.portColumnWidth = 0;
-                vm.post([&vm] { vm.updatePortWidth(); });
-            }
-            vm.resizing.clear();
         }
         if (msg == WM_SETTINGCHANGE && vm.config.value("theme", 0) == 0)
             vm.post([&vm] { vm.translate(); });
@@ -317,7 +165,7 @@ static LRESULT CALLBACK windowProc(HWND window, UINT msg, WPARAM wp, LPARAM lp, 
             if (vm.modal())
             {
                 if (!(lp & (1LL << 30)))
-                    vm.act_modalCancel();
+                    vm.commands.modalCancel();
                 return 0;
             }
             vm.invoke(vm.form.empty() ? "close" : "dismiss");
@@ -446,8 +294,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             for (int i = 0; i < 3; i++)
             {
                 page->poll(0);
-                vm.afterPoll();
-                vm.decorateRows();
+                vm.syncColumnDividers();
             }
             if (auto err = page->takeError())
                 std::rethrow_exception(err);
@@ -474,8 +321,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         vm.display();
         // The engine version is populated asynchronously after the first frame.
         page->poll(0);
-        vm.afterPoll();
-        vm.post([&] { vm.view.engineVersion.set("wslc 3.0.5.0"); });
+        vm.post([&] { vm.view.engineVersion = "wslc 3.0.5.0"; });
         paint("home");
         // Exercise SDK hit testing and generated commands before direct model actions can hide input regressions.
         auto pointerClick = [&](const char *id) {
@@ -490,7 +336,6 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
                 sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), event, int(point.x), int(point.y)));
             }
             page->poll(0);
-            vm.afterPoll();
             if (auto err = page->takeError())
             {
                 std::rethrow_exception(err);
@@ -542,20 +387,33 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             vm.post([&, i] {
                 Rows rows;
                 for (int n = 0; n < 16; ++n)
-                    rows.push_back({std::to_string(i * 16 + n), {}, {}, {std::to_string(n)}});
+                    rows.push_back({std::to_string(i * 16 + n), {}, {}, ProjectRow{std::to_string(n)}});
                 vm.projectTable.update(std::move(rows));
             });
             page->poll(0);
-            vm.afterPoll();
             if (vm.modal())
             {
                 return 57;
             }
         }
+        // A changed payload with the same key must keep its native context and selection.
+        auto &checkedProjects = vm.projectTable;
+        const auto firstProject = checkedProjects.source.item(0);
+        const auto firstModel = checkedProjects.source.itemModel(0);
+        checkedProjects.select(firstProject.second, false);
+        vm.post([&] {
+            auto rows = checkedProjects.rows;
+            std::get<ProjectRow>(rows.front().data).status = "Updated";
+            checkedProjects.update(std::move(rows));
+        });
+        page->poll(0);
+        if (checkedProjects.source.item(0) != firstProject || checkedProjects.source.itemModel(0) != firstModel ||
+            checkedProjects.selection.itemCount() != 1 || checkedProjects.selection.itemModel(0) != firstModel ||
+            std::get<ProjectRow>(checkedProjects.source[0]).status != "Updated")
+            return 117;
         vm.post([&] { vm.projectTable.update({}); });
         page->poll(0);
-        vm.afterPoll();
-        if (modelCount() != baseline)
+        if (modelCount() != baseline || checkedProjects.selection.itemCount() || !checkedProjects.focus.empty())
             return 58;
         auto bounds = [&](S id) {
             auto tree = Json::parse(app.debugSnapshot());
@@ -564,21 +422,45 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
                     return n.at("bounds").get<std::array<int, 4>>();
             throw std::runtime_error(id);
         };
-        auto rect = bounds("main");
-        auto portCell = [&] { return vm.node("main").child(UI_VISUAL_TREE, 0).child(UI_VISUAL_TREE, 0)
-                                     .child(UI_VISUAL_TREE, 6); };
+        auto pixelColor = [&](ui_point point) -> uint32_t {
+            uint32_t width = 0, height = 0;
+            auto pixels = ui_app_pixels(app.nativeHandle(), &width, &height);
+            point.x *= vm.pixelScale();
+            point.y *= vm.pixelScale();
+            if (!pixels || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height)
+                return 0;
+            auto rgb = pixels + 4 * (size_t(point.y) * width + size_t(point.x));
+            return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+        };
+        auto cellsOf = [](sunfleck::Node row) {
+            auto visual = row.child(UI_VISUAL_TREE, 0);
+            for (uint32_t i = 0; i < visual.childCount(UI_VISUAL_TREE); ++i)
+            {
+                auto layer = visual.child(UI_VISUAL_TREE, i);
+                if (layer.childCount(UI_VISUAL_TREE) > 1)
+                    return layer;
+            }
+            throw std::runtime_error("Missing DataGridCellsPresenter");
+        };
+        auto rect = bounds("containerGrid");
+        auto dataCell = [&](sunfleck::Node row, uint32_t index) {
+            return cellsOf(row).child(UI_VISUAL_TREE, index);
+        };
+        auto portCell = [&] { return dataCell(vm.node("containerGrid").child(UI_VISUAL_TREE, 0), 5); };
         auto initialPortEdge = portCell().toWindow({}).x;
-        if (portCell().text() != "127.0.0.1:8080->80/tcp" || vm.portColumnWidth < 220)
+        if (portCell().text() != "127.0.0.1:8080->80/tcp" || vm.portColumnWidth < 220 ||
+            vm.node("containerGrid").columnWidth(5) != vm.portColumnWidth)
             return 82;
         vm.clientWidth = 1748;
         resizeHost(1748, 800, 96);
-        vm.updatePortWidth();
+        vm.updateGridWidths();
         paint("wide-ports");
-        if (portCell().toWindow({}).x != initialPortEdge || vm.portColumnWidth <= 220)
+        if (portCell().toWindow({}).x != initialPortEdge || vm.portColumnWidth <= 220 ||
+            vm.node("containerGrid").columnWidth(5) != vm.portColumnWidth)
             return 83;
         vm.clientWidth = 1280;
         resizeHost(1280, 800, 96);
-        vm.updatePortWidth();
+        vm.updateGridWidths();
         paint("normal-ports");
         auto adaptive = [&](const S &id, std::array<int, 4> expected) {
             auto tree = Json::parse(app.debugSnapshot());
@@ -611,26 +493,30 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             return h[0] == g[0] && h[2] == g[2] && h[1] == g[1] && r[0] == g[0] && r[2] == g[2] &&
                    r[3] == h[3] && r[3] > r[1];
         };
-        if (!checkHeader("main", "mainHead", "mainRule"))
+        if (!checkHeader("containerGrid", "mainHead", "mainRule"))
             return 37;
         if (!editText("filter", "redis"))
             return 89;
         paint("resource-filtered");
-        if (vm.view.resourceSearch.get() != "redis" || vm.list.rows.size() != 1 ||
-            vm.node("main").child(UI_VISUAL_TREE, 0).text() != "b123456789000")
+        if (vm.view.resourceSearch.value() != "redis" || vm.resourceTable().rows.size() != 1 ||
+            vm.node("containerGrid").child(UI_VISUAL_TREE, 0).text() != "b123456789000")
             return 90;
         if (!editText("filter", ""))
             return 89;
         paint("resource-filter-cleared");
-        if (vm.list.rows.size() != 2)
+        if (vm.resourceTable().rows.size() != 2)
             return 90;
-        if (!vm.click(rect[0] + 70, rect[1] + 12, false))
+        auto gridClick = [&](int x, int y) {
+            for (auto action : {UI_POINTER_DOWN, UI_POINTER_UP})
+                sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), action, x, y));
+        };
+        gridClick(rect[0] + 70, rect[1] + 12);
+        if (vm.config.value("sort0", -1) != 0)
             return 6;
         paint("sort");
-        if (!vm.click(rect[0] + 70, rect[1] + 42, false))
-            return 3;
+        gridClick(rect[0] + 70, rect[1] + 42);
         paint("detail");
-        if (vm.list.focus != "b123456789000")
+        if (vm.resourceTable().focus != "b123456789000")
             return 4;
         // Drive the same window procedure as the native app, without moving the user's pointer.
         auto split = bounds("splitter");
@@ -739,8 +625,8 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         if (!logTest(false))
             return 59;
         vm.logging = false;
-        vm.list.select("a123456789000", false);
-        auto id = vm.list.focus;
+        vm.resourceTable().select("a123456789000", false);
+        auto id = vm.resourceTable().focus;
         vm.stats[id] = Json{
             {"CPUPerc", "14.30%"},         {"MemPerc", "32.10%"},         {"MemUsage", "328.7 MiB / 1 GiB"},
             {"NetIO", "12.4 MB / 3.2 MB"}, {"BlockIO", "1.5 GB / 96 MB"}, {"PIDs", "9"}};
@@ -764,16 +650,23 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         vm.fitHeight(800);
         vm.config["theme"] = 1;
         vm.translate();
-        vm.list.select("b123456789000", false);
+        vm.resourceTable().select("b123456789000", false);
         vm.tab = "files";
-        vm.folder.id = vm.list.focus;
+        vm.folder.id = vm.resourceTable().focus;
         vm.folder.path = "/";
         vm.folder.files = {{"/etc", "dir", "drwxr-xr-x", "2026-12-16"},
                            {"/config.json", "file", "-rw-r--r--", "2026-12-16", "", 124}};
         vm.folder.files.push_back({"/current", "link", "lrwxrwxrwx", "2026-12-16", "etc"});
-        vm.view.filePath.set("/");
+        vm.view.filePath = "/";
         vm.notice(vm.t("ready"));
+        vm.folder.files.push_back({"/.env", "file"});
         vm.fileRows();
+        if (vm.files.rows.size() != 4 || vm.files.rows.front().key != "/etc")
+            throw std::runtime_error("Expected directories before files");
+        vm.files.select("/.env", false);
+        vm.action("hidden");
+        if (vm.files.rows.size() != 3 || !vm.files.selection.empty() || !vm.files.focus.empty())
+            throw std::runtime_error("Hidden file remained selected");
         paint("files");
         vm.total = vm.success = 1;
         vm.tasks = "Uploaded sample.txt\n";
@@ -801,11 +694,11 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         if (!symbols.contains("\ue8b7") || !symbols.contains("\ue8a5") || !symbols.contains("\ue71b"))
             return 14;
         auto fileBounds = bounds("fileGrid");
-        if (!vm.click(fileBounds[0] + 80, fileBounds[1] + 12, false))
+        gridClick(fileBounds[0] + 80, fileBounds[1] + 12);
+        if (vm.config.value("sort4", -1) != 0)
             return 9;
         paint("fileSort");
-        if (!vm.click(fileBounds[0] + 80, fileBounds[1] + 42, false))
-            return 10;
+        gridClick(fileBounds[0] + 80, fileBounds[1] + 42);
         paint("filePick");
         if (vm.files.focus != "/config.json")
             return 11;
@@ -841,7 +734,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             if (!adaptive("refresh", {4, 6, 6, 4}) || !adaptive("fileHead", {3, 3, 0, 0}))
                 return 66;
             if (!checkHeader("fileGrid", "fileHead", "fileRule") ||
-                !vm.node("fileGridBars").childCount(UI_VISUAL_TREE))
+                pixelColor(vm.node("fileGrid").child(UI_VISUAL_TREE, 0).toWindow({2, 14})) != 0x0f60aa)
                 return 38;
             auto gap = bounds("splitter");
             auto label = bounds("count");
@@ -856,45 +749,145 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         auto doc = Json::parse(app.debugSnapshot());
         bool empty = false;
         for (auto &row : doc["nodes"])
-            if (row["fleckId"] == "main")
+            if (row["fleckId"] == "containerGrid")
                 empty = row["items"]["count"] == 0;
-        if (!empty || !vm.tab.empty() || vm.list.current())
+        if (!empty || !vm.tab.empty() || vm.resourceTable().current())
             return 2;
+        // A resource switch must change both the column template and its typed collection.
+        vm.kind = 2;
+        vm.cache[2] = parseRows(2, R"({"Name":"database_sjbg_api_pgdata","Driver":"local","Scope":"local","Mountpoint":"/var/lib/docker/volumes/database_sjbg_api_pgdata/_data"})");
+        vm.display();
+        paint("volumes");
+        auto volumes = vm.node("volumeGrid");
+        auto singleLine = [](sunfleck::Node cell) {
+            return cell.propertyValue(UI_PROPERTY_TEXT_WRAPPING).integer == UI_TEXT_NO_WRAP &&
+                   cell.propertyValue(UI_PROPERTY_TEXT_TRIMMING).integer == UI_TEXT_TRIM_CHARACTER_ELLIPSIS;
+        };
+        auto volume = volumes.child(UI_VISUAL_TREE, 0);
+        auto mount = dataCell(volume, 3);
+        if (mount.text() != "/var/lib/docker/volumes/database_sjbg_api_pgdata/_data" ||
+            !singleLine(mount) || !singleLine(dataCell(volume, 0)))
+            return 98;
+        auto dragColumn = [&](sunfleck::Node grid, double edge, int delta) {
+            auto origin = grid.toWindow({edge, 14});
+            int x = int(std::round(origin.x * vm.pixelScale()));
+            int y = int(std::round(origin.y * vm.pixelScale()));
+            if (!vm.onColumnDivider({x, y}))
+                throw std::runtime_error("Missing column divider");
+            int end = x + int(std::round(delta * vm.pixelScale()));
+            sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_DOWN, x, y));
+            sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, end, y));
+            sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_UP, end, y));
+            page->poll(0);
+        };
+        dragColumn(volumes, volumes.columnWidth(0) + volumes.columnWidth(1), 54);
+        if (vm.config.value("width2_1", 0.) != 184 || vm.config.contains("sort2"))
+            return 99;
+        vm.kind = 3;
+        vm.cache[3] = parseRows(3, R"({"ID":"0123456789abcdef","Name":"bridge","Driver":"bridge","IPv4":"true"})");
+        vm.display();
+        paint("networks");
+        if (dataCell(vm.node("networkGrid").child(UI_VISUAL_TREE, 0), 4).text() != "true")
+            return 100;
+        vm.kind = 2;
+        vm.translate();
+        paint("volumes-restored");
+        if (volumes.columnWidth(1) != 184 || dataCell(volumes.child(UI_VISUAL_TREE, 0), 1).text() != "local")
+            return 101;
+        // Drag the horizontal scrollbar, then resize a column at its shifted position.
+        const auto volumeBounds = bounds("volumeGrid");
+        const int thumbX = volumeBounds[0] + 40, thumbY = volumeBounds[3] - 6;
+        sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_DOWN, thumbX, thumbY));
+        sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, thumbX + 180, thumbY));
+        sunfleck::detail::check(ui_host_pointer(app.nativeHandle(), UI_POINTER_UP, thumbX + 180, thumbY));
+        paint("volumes-scrolled");
+        auto shifted = volumes.fromWindow(dataCell(volumes.child(UI_VISUAL_TREE, 0), 1).toWindow({})).x;
+        if (shifted >= volumes.columnWidth(0))
+            return 125;
+        dragColumn(volumes, shifted, 24);
+        if (volumes.columnWidth(0) != 244 || vm.config.contains("sort2"))
+            return 126;
         vm.kind = 1;
-        vm.columns();
-        vm.cache[1] = parseRows(1, R"({"ID":"same","Repository":"demo","Tag":"red"}
+        vm.cache[1] = parseRows(1, R"({"ID":"same","Repository":"demo","Tag":"red","CreatedAt":"2026-12-22 04:35:25 +0800 GMT+8"}
 {"ID":"same","Repository":"demo","Tag":"blue"})");
         vm.display();
         paint("tags");
-        vm.list.select("same|demo:red", false);
+        auto imageGrid = vm.node("imageGrid");
+        auto created = dataCell(imageGrid.child(UI_VISUAL_TREE, 0), 5);
+        if (!singleLine(created) || created.text() != "2026-12-22 04:35:25 +0800 GMT+8" ||
+            imageGrid.columnWidth(5) < 270)
+            return 121;
+        // Expanding the window gives the final column the extra space. A user resize overrides that default.
+        const double initialTimeWidth = imageGrid.columnWidth(5);
+        vm.clientWidth = 1440;
+        resizeHost(2160, 1200, 144);
+        vm.updateGridWidths();
+        paint("images-dpi150");
+        if (std::abs(imageGrid.columnWidth(5) - initialTimeWidth - 160) > 1)
+            return 122;
+        double timeEdge = 0;
+        for (uint32_t i = 0; i < 6; ++i)
+            timeEdge += imageGrid.columnWidth(i);
+        dragColumn(imageGrid, timeEdge, -48);
+        const auto manual = initialTimeWidth + 160 - 48;
+        if (std::abs(vm.config.value("width1_5", 0.) - manual) > 1)
+            return 123;
+        vm.clientWidth = 1280;
+        resizeHost(1280, 800, 96);
+        vm.updateGridWidths();
+        paint("image-width-restored");
+        if (std::abs(imageGrid.columnWidth(5) - manual) > 1)
+            return 124;
+        vm.resourceTable().select("same|demo:red", false);
         vm.detail("overview");
-        auto images = bounds("main");
+        auto images = bounds("imageGrid");
         ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, images[0] + 80, images[1] + 76);
         paint("image-detail");
-        auto canvas = vm.node("mainBars");
-        if (!vm.hoverRow || canvas.childCount(UI_VISUAL_TREE) != 1)
+        auto marker = [&](uint32_t i) {
+            return pixelColor(vm.node(Desktop::gridIds[vm.kind]).child(UI_VISUAL_TREE, i).toWindow({2, 14}));
+        };
+        auto firstImage = vm.node("imageGrid").child(UI_VISUAL_TREE, 0);
+        if (dataCell(firstImage, 0).toWindow({}).x < firstImage.toWindow({8, 0}).x ||
+            marker(0) != 0x0f60aa || marker(1) != 0xe1effe)
             return 39;
-        vm.list.select("same|demo:blue", true);
+        vm.resourceTable().select("same|demo:blue", true);
         vm.layout();
         paint("multi-select");
-        if (canvas.childCount(UI_VISUAL_TREE) != 2 ||
-            canvas.child(UI_VISUAL_TREE, 1).toWindow({}).y <= canvas.child(UI_VISUAL_TREE, 0).toWindow({}).y)
+        if (marker(0) != 0x0f60aa || marker(1) != 0x0f60aa)
             return 40;
-        vm.list.select("same|demo:red", false);
+        vm.resourceTable().select("same|demo:red", false);
         vm.cache[1].erase(vm.cache[1].begin());
         vm.display();
         paint("remaining");
-        if (vm.list.current() || vm.list.rows.size() != 1 || vm.list.rows.front().target != "demo:blue")
+        if (vm.resourceTable().current() || vm.resourceTable().rows.size() != 1 || vm.resourceTable().rows.front().target != "demo:blue")
             return 7;
         vm.cache[1].clear();
         vm.display();
         paint("no-tags");
-        if (vm.list.source.itemCount())
+        if (vm.node("remove").propertyValue(UI_PROPERTY_IS_ENABLED).integer ||
+            vm.node("inspect").propertyValue(UI_PROPERTY_IS_ENABLED).integer)
+            throw std::runtime_error("Selection commands remained enabled with no resource");
+        if (vm.resourceTable().source.itemCount())
             return 8;
         vm.kind = 0;
-        vm.columns();
         vm.enterForm("run");
         paint("run");
+        if (vm.node("targetInput").validation(UI_PROPERTY_TEXT).code != "model_error" ||
+            !editText("targetInput", "-invalid") || vm.node("targetInput").validation(UI_PROPERTY_TEXT).status == UI_OK ||
+            !editText("targetInput", "alpine") || vm.node("targetInput").validation(UI_PROPERTY_TEXT).status != UI_OK ||
+            !editText("commandInput", "echo demo") ||
+            !editText("environmentInput", "TEST=demo") || !vm.draft.value() ||
+            vm.draft.value()->target != "alpine" || vm.draft.value()->command != "echo demo" ||
+            vm.draft.value()->environment != "TEST=demo")
+            return 118;
+        vm.action("dismiss");
+        if (vm.draft.value())
+            return 119;
+        vm.enterForm("run");
+        page->poll(0);
+        if (!vm.node("targetInput").text().empty() || !vm.node("environmentInput").text().empty() ||
+            !editText("targetInput", "busybox") || vm.draft.value()->target != "busybox")
+            return 120;
         vm.action("dismiss");
         auto settings = bounds("settings");
         ui_host_pointer(app.nativeHandle(), UI_POINTER_DOWN, settings[0] + 18, settings[1] + 18);
@@ -926,7 +919,9 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             return 32;
         auto previousLanguage = vm.node("licenses").text();
         vm.action("language");
-        if (vm.node("licenses").text() == previousLanguage)
+        if (vm.node("licenses").text() == previousLanguage || vm.node("licenses").text() != vm.t("licenses") ||
+            vm.node("refresh").text() != Desktop::iconCaption(vm.t("refresh")) ||
+            vm.node("cp_up").text() != vm.t("cp_up") || vm.node("logHint").text() != vm.t("logHint"))
             return 20;
         vm.config["theme"] = 1;
         vm.action("theme");
@@ -958,7 +953,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         if (vm.node("runtimeLog").text().find("container list") != S::npos ||
             vm.node("runtimeLog").text().find("web-stack") == S::npos)
             return 53;
-        vm.view.applicationLogSearch.set("");
+        vm.view.applicationLogSearch = "";
         vm.config["theme"] = 1;
         vm.config["zh"] = true;
         vm.translate();
@@ -1000,29 +995,31 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
             R"({"ID":"ace123abc456","Names":"web-stack-redis-1","Image":"redis:7","State":"running","Status":"Up 3 minutes","Labels":"io.wslcdesktop.owner=sample,com.docker.compose.service=redis,com.docker.compose.project=web-stack"})");
         vm.projectRows();
         paint("projects");
+        vm.readingProjects = true;
+        vm.projectLayout();
+        page->poll(0);
+        if (vm.node("primary").propertyValue(UI_PROPERTY_IS_ENABLED).integer)
+            throw std::runtime_error("Import enabled while loading projects");
+        vm.readingProjects = false;
+        vm.projectLayout();
+        page->poll(0);
+        if (!vm.node("primary").propertyValue(UI_PROPERTY_IS_ENABLED).integer)
+            throw std::runtime_error("Import disabled after loading projects");
         if (!adaptive("projectHead", {3, 3, 0, 0}))
             return 67;
         auto projectInfo = vm.node("projectInfo").text();
         if (vm.projectTable.rows.size() != 4 || vm.projectTable.rows.back().name != "metrics" ||
-            vm.projectTable.rows.back().cells[1] != vm.t("profileDisabled") ||
+            std::get<ProjectRow>(vm.projectTable.rows.back().data).status != vm.t("profileDisabled") ||
             projectInfo.find(vm.t("profileDisabled")) == S::npos ||
             projectInfo.find("profiles   debug") == S::npos)
             return 88;
-        auto pixelColor = [&](ui_point point) -> uint32_t {
-            uint32_t width = 0, height = 0;
-            auto pixels = ui_app_pixels(app.nativeHandle(), &width, &height);
-            if (!pixels || point.x < 0 || point.y < 0 || point.x >= width || point.y >= height)
-                return 0;
-            auto rgb = pixels + 4 * (size_t(point.y) * width + size_t(point.x));
-            return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
-        };
         auto checkProjectColors = [&](uint32_t barColor, uint32_t inactiveColor) {
             auto projectGrid = vm.node("projectGrid");
             auto selected = projectGrid.child(UI_VISUAL_TREE, 0);
             auto inactive = projectGrid.child(UI_VISUAL_TREE, 3);
-            return pixelColor(selected.toWindow({-1, 14})) == barColor &&
+            return pixelColor(selected.toWindow({3, 14})) == barColor &&
                    pixelColor(selected.toWindow({1, 14})) == barColor &&
-                   pixelColor(inactive.toWindow({12, 14})) == inactiveColor;
+                   pixelColor(inactive.toWindow({12, 4})) == inactiveColor;
         };
         if (!checkProjectColors(0x0f60aa, 0xffefce))
             return 89;
@@ -1126,35 +1123,34 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         paint("modal-resolved");
         if (!resolved || vm.modal() || vm.noticeFailed)
             return 50;
-        if (vm.projectTable.rows.size() != 4 || vm.projectTable.rows[0].cells[2] != "1 / 2" ||
-            !vm.click(grid[0] + 44, grid[1] + 42, false))
+        if (vm.projectTable.rows.size() != 4 || std::get<ProjectRow>(vm.projectTable.rows[0].data).services != "1 / 2")
             return 41;
+        gridClick(grid[0] + 54, grid[1] + 42);
         paint("projects-folded");
-        if (vm.projectTable.rows.size() != 1)
+        if (vm.node("projectGrid").childCount(UI_VISUAL_TREE) != 1)
             return 42;
         vm.projectSelect(demo.paths.front());
         vm.action("containers");
-        // Inspect the very first frame, before decorateRows can mask native DataGrid selection.
-        auto main = vm.node("main");
+        // Row bindings must be correct on the first frame after a collection change.
+        auto main = vm.node("containerGrid");
         auto rowColor = [&](uint32_t index) -> uint32_t {
-            return pixelColor(main.child(UI_VISUAL_TREE, index).toWindow({12, 14}));
+            return pixelColor(main.child(UI_VISUAL_TREE, index).toWindow({12, 4}));
         };
         auto firstFrame = [&] {
             page->poll(0);
-            vm.afterPoll();
             return rowColor(0) == 0xf7f9fb;
         };
         if (!firstFrame())
             return 70;
         paint("back-containers");
-        if (vm.kind != 0 || vm.list.rows.size() != 2)
+        if (vm.kind != 0 || vm.resourceTable().rows.size() != 2)
             return 43;
         auto groupId = main.child(UI_VISUAL_TREE, 0).debugId();
-        auto groupItem = vm.list.source.item(0);
+        auto groupItem = vm.resourceTable().source.item(0);
         auto serviceId = main.child(UI_VISUAL_TREE, 1).debugId();
         auto key = vm.cache[0].front().key;
-        vm.hoverRow = serviceId;
-        vm.decorateRows();
+        auto servicePoint = main.child(UI_VISUAL_TREE, 1).toWindow({50, 14});
+        ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, int(servicePoint.x), int(servicePoint.y));
         vm.post([&] {
             vm.stats[key] = {{"CPUPerc", "7.25%"}, {"MemUsage", "26 MiB"}};
             vm.display();
@@ -1162,36 +1158,34 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         if (!firstFrame() || main.child(UI_VISUAL_TREE, 0).debugId() != groupId ||
             main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || rowColor(1) != 0xe1effe)
             return 71;
-        auto cells = main.child(UI_VISUAL_TREE, 1).child(UI_VISUAL_TREE, 0);
-        if (cells.child(UI_VISUAL_TREE, 4).text() != "7.25%" ||
-            cells.child(UI_VISUAL_TREE, 5).text() != "26 MiB")
+        auto service = main.child(UI_VISUAL_TREE, 1);
+        if (dataCell(service, 3).text() != "7.25%" || dataCell(service, 4).text() != "26 MiB")
             return 72;
-        vm.hoverRow = 0;
-        vm.list.select(key, false);
-        vm.decorateRows();
-        auto reordered = vm.list.rows;
+        ui_host_pointer(app.nativeHandle(), UI_POINTER_MOVE, 0, 0);
+        vm.resourceTable().select(key, false);
+        auto reordered = vm.resourceTable().rows;
         std::swap(reordered[0], reordered[1]);
-        reordered.insert(reordered.begin(), {"temporary", {}, {}, {"temporary"}});
-        vm.list.update(std::move(reordered));
+        reordered.insert(reordered.begin(), {"temporary", {}, {}, ContainerRow{"temporary"}});
+        vm.resourceTable().update(std::move(reordered));
         // Growing the viewport can recycle the last visual. Its collection identity must survive.
-        if (!firstFrame() || vm.list.source.item(2) != groupItem || rowColor(1) != 0xcde6ff ||
-            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.list.focus != key)
+        if (!firstFrame() || vm.resourceTable().source.item(2) != groupItem || rowColor(1) != 0xcde6ff ||
+            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.resourceTable().focus != key)
             return 73;
         vm.display();
-        if (!firstFrame() || vm.list.source.item(0) != groupItem || rowColor(1) != 0xcde6ff ||
-            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.list.focus != key)
+        if (!firstFrame() || vm.resourceTable().source.item(0) != groupItem || rowColor(1) != 0xcde6ff ||
+            main.child(UI_VISUAL_TREE, 1).debugId() != serviceId || vm.resourceTable().focus != key)
             return 74;
         vm.select(false, "group:web-stack", false, false, false);
-        if (vm.list.rows.size() != 1 || vm.list.current())
+        paint("containers-folded");
+        if (main.childCount(UI_VISUAL_TREE) != 1 || vm.resourceTable().focus != key)
             return 44;
         vm.config["theme"] = 2;
         vm.translate();
         Rows many;
         for (int i = 0; i < 80; ++i)
-            many.push_back({std::to_string(i), {}, {}, {std::to_string(i)}});
-        vm.list.update(many);
+            many.push_back({std::to_string(i), {}, {}, ContainerRow{std::to_string(i)}});
+        vm.resourceTable().update(many);
         page->poll(0);
-        vm.afterPoll();
         if (rowColor(0) != 0x2d2d2d)
             return 75;
         auto origin = main.toWindow({50, 80});
@@ -1202,14 +1196,26 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
         auto visibleY = visible.toWindow({}).y;
         if (visible.text() == "2")
             return 76;
-        many.at(std::stoul(visible.text())).cells[0] = "updated";
-        vm.list.update(std::move(many));
+        // Name is the active sort key. Refresh a different field to keep the row in place.
+        std::get<ContainerRow>(many.at(std::stoul(visible.text())).data).image = "updated";
+        vm.resourceTable().update(std::move(many));
         page->poll(0);
-        vm.afterPoll();
         visible = main.child(UI_VISUAL_TREE, 2);
         if (visible.debugId() != visibleId || visible.toWindow({}).y != visibleY ||
-            visible.child(UI_VISUAL_TREE, 0).child(UI_VISUAL_TREE, 1).text() != "updated")
+            dataCell(visible, 1).text() != "updated")
             return 77;
+
+        // Select recycled rows through the same hit test as a real click.
+        for (uint32_t i : {2u, 3u})
+        {
+            auto row = main.child(UI_VISUAL_TREE, i);
+            auto point = row.toWindow({50, 14});
+            auto key = row.text();
+            gridClick(int(point.x), int(point.y));
+            paint("scrolled-selection-" + key);
+            if (vm.resourceTable().focus != key || marker(i) != 0x90caff || (i == 3 && marker(2) == 0x90caff))
+                return 97;
+        }
         return 0;
     }
     EnumThreadWindows(
@@ -1232,7 +1238,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
     GetClientRect(vm.hwnd, &client);
     vm.clientWidth = MulDiv(client.right, 96, GetDpiForWindow(vm.hwnd));
     vm.fitHeight(MulDiv(client.bottom, 96, GetDpiForWindow(vm.hwnd)));
-    vm.updatePortWidth();
+    vm.updateGridWidths();
     if (smoke && initial)
     {
         RECT actual{};
@@ -1242,7 +1248,6 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
     auto deadline = Clock::now() + 20s;
     while (page->poll(60) != UI_EXITED)
     {
-        vm.afterPoll();
         if (smoke)
         {
             if (Clock::now() > deadline)
@@ -1255,7 +1260,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
                 }
                 else if (vm.kind == 1)
                 {
-                    if (vm.list.rows.empty())
+                    if (vm.resourceTable().rows.empty())
                         return 13;
                     vm.action("settings");
                 }
@@ -1263,7 +1268,7 @@ static int run(bool test, bool capture, bool smoke, bool inputTest)
                     return 0;
             }
         }
-        vm.decorateRows();
+        vm.syncColumnDividers();
         vm.tick();
         if (auto err = page->takeError())
             std::rethrow_exception(err);

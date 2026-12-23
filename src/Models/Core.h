@@ -1,4 +1,5 @@
 #pragma once
+#include "Models/GridRows.h"
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <chrono>
@@ -107,7 +108,7 @@ struct ProcessRunner final : IProcessRunner
 struct Row
 {
     S key, target, name;
-    Args cells;
+    GridRow data;
     Json raw;
     bool running = false;
 };
@@ -115,7 +116,13 @@ using Rows = std::vector<Row>;
 inline constexpr const char *resources[] = {"container", "image", "volume", "network"};
 Rows parseRows(int kind, const S &);
 Rows query(IProcessRunner &, int kind, Stop);
-Args runArgs(const Args &fields, bool create, bool redact = false);
+struct ActionFields
+{
+    S target, name, command, ports, environment, volumes, network, workdir, user, restartPolicy;
+    bool removeAfter = false;
+    bool validTarget() const;
+};
+Args runArgs(const ActionFields &fields, bool create, bool redact = false);
 S pretty(S);
 // Only the UI thread advances the generation. Forced requests coalesce into a trailing read.
 struct RefreshCoordinator

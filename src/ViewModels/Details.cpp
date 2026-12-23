@@ -67,15 +67,15 @@ void Desktop::renderLog()
     auto lines = cli.log.snapshot();
     if (logErrors)
         lines = filtered(lines, "[ERROR]");
-    view.applicationLogText.set(filtered(lines, view.applicationLogSearch.get()));
+    view.applicationLogText = filtered(lines, view.applicationLogSearch.value());
     followLogs();
 }
 void Desktop::tickView()
 {
     if (tab == "files")
-        view.filePreviewText.set(filtered(previewText, view.filePreviewSearch.get()));
+        view.filePreviewText = filtered(previewText, view.filePreviewSearch.value());
     else
-        view.detailText.set(filtered(output, view.detailSearch.get()));
+        view.detailText = filtered(output, view.detailSearch.value());
     if (tab == "logs")
         followLogs();
 }
@@ -91,6 +91,7 @@ void Desktop::detail(S name)
     ++navigation;
     ++previewId;
     folder = {};
+    fileSource.clear();
     std::erase_if(failed, [](auto &task) { return bool(task.snapshot); });
     back.clear();
     forward.clear();
@@ -99,17 +100,17 @@ void Desktop::detail(S name)
     if (tab.empty())
         maximized = false;
     layout();
-    auto row = list.current();
+    auto row = resourceTable().current();
     if (tab.empty() || !row)
         return;
     auto id = row->target;
     node("containerScroll").scrollTo(0, 0);
-    view.detailSearch.set("");
+    view.detailSearch = "";
     output = t("loading");
     tickView();
     if (tab == "files")
     {
-        view.filePath.set("/");
+        view.filePath = "/";
         navigate("/");
         return;
     }
@@ -227,11 +228,11 @@ void Desktop::tick()
     {
         try
         {
-            view.commandPreview.set("wslc " + utf8(command(runArgs(inputs(), false, true))));
+            view.commandPreview = "wslc " + utf8(command(runArgs(*draft.value(), false, true)));
         }
         catch (std::exception &e)
         {
-            view.commandPreview.set(error(e.what()));
+            view.commandPreview = error(e.what());
         }
     }
     bool logDirty = logging && logBuffer && logBuffer->drain(output);

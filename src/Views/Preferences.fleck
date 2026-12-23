@@ -1,48 +1,48 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="Preferences" Namespace="urn:wslc:views">
-  <Border Id="options" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="12">
+  <Border Id="options" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="12">
     <Grid RowDefinitions="Auto,*">
       <StackPanel Id="preferences" Spacing="12" Visibility="{Binding view.preferencesVisibility}">
         <Grid ColumnDefinitions="195,*">
-          <TextBlock Id="languageLabel" Text="{Binding view.languageLabel}"/>
-          <ToggleButton Id="language" Command="{Binding act_language}" CommandMode="Sync" Text="{Binding view.languageCaption}" Grid.Column="1"/>
+          <TextBlock Id="languageLabel" Text="{DynamicResource Text_language}"/>
+          <ToggleButton Id="language" Command="{Binding commands.language}" CommandMode="Sync" Text="{Binding view.languageCaption}" Grid.Column="1"/>
         </Grid>
         <Grid ColumnDefinitions="195,*">
-          <TextBlock Id="themeLabel" Text="{Binding view.themeLabel}"/>
-          <ToggleButton Id="theme" Command="{Binding act_theme}" CommandMode="Sync" Text="{Binding view.themeCaption}" Grid.Column="1"/>
+          <TextBlock Id="themeLabel" Text="{DynamicResource Text_theme}"/>
+          <ToggleButton Id="theme" Command="{Binding commands.theme}" CommandMode="Sync" Text="{Binding view.themeCaption}" Grid.Column="1"/>
         </Grid>
         <Grid ColumnDefinitions="195,*">
-          <TextBlock Id="autoLabel" Text="{Binding view.autoLabel}"/>
-          <ToggleButton Id="auto" Command="{Binding act_auto}" CommandMode="Sync" Text="{Binding view.autoCaption}" Grid.Column="1"/>
+          <TextBlock Id="autoLabel" Text="{DynamicResource Text_auto}"/>
+          <ToggleButton Id="auto" Command="{Binding commands.autoRefresh}" CommandMode="Sync" Text="{Binding view.autoCaption}" Grid.Column="1"/>
         </Grid>
         <Grid ColumnDefinitions="195,140,140">
-          <TextBlock Id="intervalLabel" Text="{Binding view.intervalLabel}"/>
+          <TextBlock Id="intervalLabel" Text="{DynamicResource Text_interval}"/>
           <TextBox Id="interval" Grid.Column="1" Text="{Binding view.refreshInterval, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-          <Button Id="save" Command="{Binding act_save}" CommandMode="Sync" Content="{Binding view.saveCaption}" Grid.Column="2"/>
+          <Button Id="save" Command="{Binding commands.save}" CommandMode="Sync" Content="{DynamicResource Text_save}" Grid.Column="2"/>
         </Grid>
         <Grid Width="195" Height="36" HorizontalAlignment="Left" Spacing="0">
-          <ToggleButton Id="licenses" Command="{Binding act_licenses}" CommandMode="Sync" Text="{Binding view.licensesCaption}"/>
+          <ToggleButton Id="licenses" Command="{Binding commands.licenses}" CommandMode="Sync" Text="{DynamicResource Text_licenses}"/>
           <TextBlock Id="licenseChevron" FontFamily="Segoe Fluent Icons" FontSize="13" Width="34" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Text="{Binding view.licenseChevron}"/>
         </Grid>
       </StackPanel>
       <Grid Id="runtimeLogView" Grid.Row="1" RowDefinitions="36,*,26" Spacing="10" Visibility="{Binding view.runtimeLogViewVisibility}">
         <Grid ColumnDefinitions="62,*,120,130,116" Spacing="8">
-          <TextBlock Id="logSearchLabel" VerticalAlignment="Center" Height="26" Text="{Binding view.logSearchLabel}"/>
+          <TextBlock Id="logSearchLabel" VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_search}"/>
           <TextBox Id="logSearch" Grid.Column="1" Text="{Binding view.applicationLogSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-          <ToggleButton Id="logErrors" Grid.Column="2" Command="{Binding act_logErrors}" CommandMode="Sync" Text="{Binding view.logErrorsCaption}"/>
-          <ToggleButton Id="followApp" Grid.Column="3" Command="{Binding act_followApp}" CommandMode="Sync" Text="{Binding view.followAppCaption}"/>
-          <ToggleButton Id="logClear" Grid.Column="4" Command="{Binding act_logClear}" CommandMode="Sync" Text="{Binding view.logClearCaption}"/>
+          <ToggleButton Id="logErrors" Grid.Column="2" Command="{Binding commands.logErrors}" CommandMode="Sync" Text="{DynamicResource Text_logErrors}"/>
+          <ToggleButton Id="followApp" Grid.Column="3" Command="{Binding commands.followApp}" CommandMode="Sync" Text="{DynamicResource Text_autoScroll}"/>
+          <ToggleButton Id="logClear" Grid.Column="4" Command="{Binding commands.logClear}" CommandMode="Sync" Text="{DynamicResource Text_logClear}"/>
         </Grid>
-        <Border Id="logPanel" Grid.Row="1" BorderThickness="1" Padding="12">
+        <Border Id="logPanel" Background="{DynamicResource PanelFill}" BorderBrush="{DynamicResource PanelBorder}" Grid.Row="1" BorderThickness="1" Padding="12">
           <ScrollView Id="appLogScroll">
             <Grid>
               <TextBlock Id="runtimeLogMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22" Text="{Binding view.applicationLogText}"/>
-              <TextArea Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22" Text="{Binding view.applicationLogText, Mode=OneWay}"/>
+              <TextBox AcceptsReturn="true" Id="runtimeLog" FontFamily="Consolas" TextWrapping="Wrap" LineHeight="22" Text="{Binding view.applicationLogText, Mode=OneWay}"/>
             </Grid>
           </ScrollView>
         </Border>
-        <TextBlock Id="logHint" Grid.Row="2" Height="26" Text="{Binding view.applicationLogHint}"/>
+        <TextBlock Id="logHint" Grid.Row="2" Height="26" Text="{DynamicResource Text_logHint}"/>
       </Grid>
-      <Border Id="licensePanel" Grid.Row="1" BorderThickness="1" Padding="14" Visibility="{Binding view.licensesVisibility}">
+      <Border Id="licensePanel" Background="{DynamicResource PanelFill}" BorderBrush="{DynamicResource PanelBorder}" Grid.Row="1" BorderThickness="1" Padding="14" Visibility="{Binding view.licensesVisibility}">
         <ScrollView>
           <StackPanel Spacing="12">
             <TextBlock Id="licenseSummary" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.licenseSummary}"/>

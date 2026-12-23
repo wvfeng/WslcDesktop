@@ -51,23 +51,23 @@ double drawSeries(sunfleck::Node image, const std::deque<double> &values, uint32
 
 void Desktop::renderStats()
 {
-    auto row = list.current();
+    auto row = containers.current();
     bool running = row && row->running;
-    bool available = running && stats.contains(list.focus);
-    view.statsContentVisibility.set(available);
-    view.statsPlaceholderVisibility.set(!available);
+    bool available = running && stats.contains(containers.focus);
+    view.statsContentVisibility = visibility(available);
+    view.statsPlaceholderVisibility = visibility(!available);
     if (!available)
     {
-        view.statsState.set(t(running ? "loading" : "statsStopped"));
+        view.statsState = t(running ? "loading" : "statsStopped");
         return;
     }
-    const auto &j = stats.at(list.focus);
+    const auto &j = stats.at(containers.focus);
     output.clear();
     auto metric = [&](ViewState::Text &display, S label, S key) {
         S value = field(j, key);
         if (value.empty())
             value = "—";
-        display.set(value);
+        display = value;
         output += label + "   " + value + "\n";
     };
     metric(view.cpuValue, "CPU", "CPUPerc");
@@ -76,9 +76,9 @@ void Desktop::renderStats()
     metric(view.netValue, t("netLabel"), "NetIO");
     metric(view.diskValue, t("diskLabel"), "BlockIO");
     metric(view.pidValue, t("pidLabel"), "PIDs");
-    auto &cpu = history[list.focus + "/CPUPerc"];
+    auto &cpu = history[containers.focus + "/CPUPerc"];
     double peak = drawSeries(node("cpuChart"), cpu, darkUI ? 0x79c1ff : 0x126fc4);
-    drawSeries(node("memChart"), history[list.focus + "/MemPerc"], darkUI ? 0x51d9c3 : 0x00897b);
-    view.cpuPeak.set(t("peak") + std::format("  {:.2f}%", peak));
-    view.statsHint.set(sampledAt + "    ·    " + std::to_string(cpu.size()) + " " + t("samples"));
+    drawSeries(node("memChart"), history[containers.focus + "/MemPerc"], darkUI ? 0x51d9c3 : 0x00897b);
+    view.cpuPeak = t("peak") + std::format("  {:.2f}%", peak);
+    view.statsHint = sampledAt + "    ·    " + std::to_string(cpu.size()) + " " + t("samples");
 }

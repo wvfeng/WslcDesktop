@@ -1,47 +1,47 @@
-<UserControl xmlns="urn:sunfleck:v1" Class="Projects" Namespace="urn:wslc:views">
-  <Border Id="projectCard" CornerRadius="12" BorderBrush="#DFE3E8" BorderThickness="1" Padding="10">
+<UserControl xmlns:views="urn:wslc:views" xmlns="urn:sunfleck:v1" Class="Projects" Namespace="urn:wslc:views">
+  <Border Id="projectCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="10">
     <Grid RowDefinitions="36,*,36,*,28" Spacing="8">
       <Flex Spacing="5">
-        <Button Id="cp_up" Command="{Binding act_cp_up}" CommandMode="Sync" Content="{Binding view.cp_upCaption}"/>
-        <ToggleButton Id="cp_start" Command="{Binding act_cp_start}" CommandMode="Sync" Text="{Binding view.cp_startCaption}"/>
-        <ToggleButton Id="cp_stop" Command="{Binding act_cp_stop}" CommandMode="Sync" Text="{Binding view.cp_stopCaption}"/>
-        <ToggleButton Id="cp_restart" Command="{Binding act_cp_restart}" CommandMode="Sync" Text="{Binding view.cp_restartCaption}"/>
-        <ToggleButton Id="cp_pull" Command="{Binding act_cp_pull}" CommandMode="Sync" Text="{Binding view.cp_pullCaption}"/>
-        <ToggleButton Id="cp_build" Command="{Binding act_cp_build}" CommandMode="Sync" Text="{Binding view.cp_buildCaption}"/>
-        <ToggleButton Id="cp_down" Command="{Binding act_cp_down}" CommandMode="Sync" Text="{Binding view.cp_downCaption}"/>
-        <ToggleButton Id="cp_logs" Command="{Binding act_cp_logs}" CommandMode="Sync" Text="{Binding view.cp_logsCaption}"/>
+        <Button Id="cp_up" Command="{Binding commands.cp_up}" CommandMode="Sync" Content="{DynamicResource Text_cp_up}"/>
+        <ToggleButton Id="cp_start" Command="{Binding commands.cp_start}" CommandMode="Sync" Text="{DynamicResource Text_cp_start}"/>
+        <ToggleButton Id="cp_stop" Command="{Binding commands.cp_stop}" CommandMode="Sync" Text="{DynamicResource Text_cp_stop}"/>
+        <ToggleButton Id="cp_restart" Command="{Binding commands.cp_restart}" CommandMode="Sync" Text="{DynamicResource Text_cp_restart}"/>
+        <ToggleButton Id="cp_pull" Command="{Binding commands.cp_pull}" CommandMode="Sync" Text="{DynamicResource Text_cp_pull}"/>
+        <ToggleButton Id="cp_build" Command="{Binding commands.cp_build}" CommandMode="Sync" Text="{DynamicResource Text_cp_build}"/>
+        <ToggleButton Id="cp_down" Command="{Binding commands.cp_down}" CommandMode="Sync" Text="{DynamicResource Text_cp_down}"/>
+        <ToggleButton Id="cp_logs" Command="{Binding commands.cp_logs}" CommandMode="Sync" Text="{Binding view.cp_logsCaption}"/>
       </Flex>
       <Grid Grid.Row="1" Spacing="0">
-        <Border Id="projectFrame" BorderBrush="#D7DFE8" BorderThickness="1" Padding="4">
-          <Border Id="projectHead" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
+        <Border Id="projectFrame" BorderBrush="{DynamicResource GridBorder}" BorderThickness="1" Padding="4">
+          <Border Id="projectHead" Background="{DynamicResource GridHeading}" Height="28" VerticalAlignment="Top" IsHitTestVisible="false"/>
         </Border>
         <Grid Spacing="0" Margin="5">
-          <DataGrid Id="projectGrid" ItemsSource="{Binding projectItems}"/>
-          <Border Id="projectRule" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
-          <TextBlock Id="projectEmpty" TextAlignment="Center" VerticalAlignment="Center" Height="32" IsHitTestVisible="false" Text="{Binding view.projectEmpty}" Visibility="{Binding view.emptyProjectsVisibility}"/>
+          <views:ProjectGrid Id="projectGridView"/>
+          <Grid Id="projectDividers" Height="16" Margin="0,6,0,0" VerticalAlignment="Top" ClipToBounds="true" IsHitTestVisible="false"/>
+          <Border Id="projectRule" Background="{DynamicResource GridRule}" Height="1" Margin="0,27,0,0" VerticalAlignment="Top" IsHitTestVisible="false"/>
+          <TextBlock Id="projectEmpty" TextAlignment="Center" VerticalAlignment="Center" Height="32" IsHitTestVisible="false" Text="{DynamicResource Text_projectEmpty}" Visibility="{Binding view.emptyProjectsVisibility}"/>
         </Grid>
-        <Canvas Id="projectGridBars" Margin="0,33,5,5" ClipToBounds="true" IsHitTestVisible="false"/>
       </Grid>
       <Grid Grid.Row="2" ColumnDefinitions="80,*,4*" Spacing="6">
-        <TextBlock Id="profileLabel" VerticalAlignment="Center" Height="28" Text="{Binding view.profileLabel}"/>
+        <TextBlock Id="profileLabel" VerticalAlignment="Center" Height="28" Text="Profiles"/>
         <TextBox Id="profileInput" Grid.Column="1" Text="{Binding view.projectProfiles, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         <Flex Grid.Column="2" Spacing="5">
-        <ToggleButton Id="cp_validate" Command="{Binding act_cp_validate}" CommandMode="Sync" Text="{Binding view.cp_validateCaption}"/>
-        <ToggleButton Id="cp_override" Command="{Binding act_cp_override}" CommandMode="Sync" Text="{Binding view.cp_overrideCaption}"/>
-        <ToggleButton Id="cp_forget" Command="{Binding act_cp_forget}" CommandMode="Sync" Text="{Binding view.cp_forgetCaption}"/>
-        <ToggleButton Id="followProject" Command="{Binding act_followProject}" CommandMode="Sync" Text="{Binding view.followProjectCaption}" Visibility="{Binding view.followProjectVisibility}"/>
-        <ToggleButton Id="cp_copy" Command="{Binding act_cp_copy}" CommandMode="Sync" Text="{Binding view.cp_copyCaption}"/>
+        <ToggleButton Id="cp_validate" Command="{Binding commands.cp_validate}" CommandMode="Sync" Text="{DynamicResource Text_cp_validate}"/>
+        <ToggleButton Id="cp_override" Command="{Binding commands.cp_override}" CommandMode="Sync" Text="{DynamicResource Text_cp_override}"/>
+        <ToggleButton Id="cp_forget" Command="{Binding commands.cp_forget}" CommandMode="Sync" Text="{DynamicResource Text_cp_forget}"/>
+        <ToggleButton Id="followProject" Command="{Binding commands.followProject}" CommandMode="Sync" Text="{DynamicResource Text_autoScroll}" Visibility="{Binding view.followProjectVisibility}"/>
+        <ToggleButton Id="cp_copy" Command="{Binding commands.cp_copy}" CommandMode="Sync" Text="{DynamicResource Text_cp_copy}"/>
         </Flex>
       </Grid>
-      <Border Id="projectInfoBox" Grid.Row="3" BorderThickness="1" Padding="10">
+      <Border Id="projectInfoBox" Background="{DynamicResource PanelFill}" BorderBrush="{DynamicResource PanelBorder}" Grid.Row="3" BorderThickness="1" Padding="10">
         <ScrollView Id="projectScroll">
           <Grid>
             <TextBlock Id="projectInfoMeasure" Opacity="0" IsHitTestVisible="false" Margin="8,0" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.projectDetails}"/>
-            <TextArea Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.projectDetails, Mode=OneWay}"/>
+            <TextBox AcceptsReturn="true" Id="projectInfo" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.projectDetails, Mode=OneWay}"/>
           </Grid>
         </ScrollView>
       </Border>
-      <TextBlock Id="projectHint" Grid.Row="4" Text="{Binding view.projectHint}"/>
+      <TextBlock Id="projectHint" Grid.Row="4" Text="{DynamicResource Text_projectTip}"/>
     </Grid>
   </Border>
 </UserControl>

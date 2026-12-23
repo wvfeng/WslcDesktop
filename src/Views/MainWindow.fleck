@@ -4,21 +4,21 @@
     <views:Navigation Id="navigationView"/>
     <Grid Grid.Column="1" RowDefinitions="58,*,38" Spacing="6">
       <Grid Spacing="0">
-        <Border Id="headerCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="8">
-          <Button Id="refresh" Width="116" HorizontalAlignment="Right" Command="{Binding act_refresh}" CommandMode="Sync" Content="{Binding view.refreshCaption}" Visibility="{Binding view.refreshActionVisibility}"/>
+        <Border Id="headerCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="8">
+          <Button Id="refresh" Width="116" HorizontalAlignment="Right" Command="{Binding commands.refresh}" CommandMode="Sync" Content="{DynamicResource Icon_refresh}" Visibility="{Binding view.headerActionsVisibility}"/>
         </Border>
         <Grid ColumnDefinitions="*,140" Margin="9,9,133,9" Spacing="8">
           <TextBlock Id="title" Height="36" VerticalAlignment="Center" FontSize="22" FontWeight="Bold" Text="{Binding view.windowTitle}"/>
-          <Grid Id="projectSearchBox" HorizontalAlignment="Right" Width="290" ColumnDefinitions="64,*" Spacing="4" Visibility="{Binding view.projectSearchBoxVisibility}">
-            <TextBlock Id="projectSearchLabel" Height="28" VerticalAlignment="Center" Text="{Binding view.projectSearchLabel}"/>
+          <Grid Id="projectSearchBox" HorizontalAlignment="Right" Width="290" ColumnDefinitions="64,*" Spacing="4" Visibility="{Binding view.projectsPageVisibility}">
+            <TextBlock Id="projectSearchLabel" Height="28" VerticalAlignment="Center" Text="{DynamicResource Text_search}"/>
             <TextBox Id="projectSearch" Grid.Column="1" Text="{Binding view.projectSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid Id="primaryBox" Grid.Column="1" Spacing="0" Visibility="{Binding view.primaryActionVisibility}">
-            <Button Id="primary" Command="{Binding act_primary}" CommandMode="Sync" Content="{Binding view.primaryCaption}"/>
+          <Grid Id="primaryBox" Grid.Column="1" Spacing="0" Visibility="{Binding view.headerActionsVisibility}">
+            <Button Id="primary" Command="{Binding commands.primary}" CommandMode="Sync" Content="{Binding view.primaryCaption}"/>
             <TextBlock Id="primaryGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="{Binding view.primaryGlyph}" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
           </Grid>
         </Grid>
-        <Grid Id="refreshBox" Width="116" HorizontalAlignment="Right" Margin="0,9,9,9" IsHitTestVisible="false" Visibility="{Binding view.refreshActionVisibility}">
+        <Grid Id="refreshBox" Width="116" HorizontalAlignment="Right" Margin="0,9,9,9" IsHitTestVisible="false" Visibility="{Binding view.headerActionsVisibility}">
           <TextBlock Id="refreshGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
         </Grid>
       </Grid>

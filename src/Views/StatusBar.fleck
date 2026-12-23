@@ -1,8 +1,8 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="StatusBar" Namespace="urn:wslc:views">
-  <Border Id="statusCard" CornerRadius="12" Background="#FFFFFF" BorderBrush="#DFE3E8" BorderThickness="1" Padding="3">
+  <Border Id="statusCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="3">
     <Grid ColumnDefinitions="*,Auto,100,104" Margin="6,0,6,0" Spacing="8">
       <TextBlock Id="notice" Height="26" VerticalAlignment="Center" Text="{Binding view.statusMessage}"/>
-      <Button Grid.Column="1" Id="abort" Width="170" Content="{Binding view.abortCaption}" Command="{Binding act_abort}" CommandMode="Sync" Visibility="{Binding view.cancelOperationVisibility}"/>
+      <Button Grid.Column="1" Id="abort" Width="170" Content="{DynamicResource Text_cancel}" Command="{Binding commands.abort}" CommandMode="Sync" Visibility="{Binding view.cancelOperationVisibility}"/>
       <TextBlock Grid.Column="2" Id="appVersion" Height="26" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding view.appVersion}"/>
       <TextBlock Grid.Column="3" Id="version" Height="26" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding view.engineVersion}"/>
     </Grid>

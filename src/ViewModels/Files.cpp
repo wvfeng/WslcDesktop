@@ -1,7 +1,7 @@
 #include "ViewModels/Desktop.h"
 void Desktop::navigate(S path, bool reload, int step)
 {
-    auto row = list.current();
+    auto row = resourceTable().current();
     if (!row || tab != "files")
         return;
     path = normal(path);
@@ -12,7 +12,7 @@ void Desktop::navigate(S path, bool reload, int step)
     auto id = row->target;
     Snap snapshot = reload ? nullptr : folder.snapshot;
     reading = true;
-    view.fileInfo.set(t("loading"));
+    view.fileInfo = t("loading");
     layout();
     background(
         [=, this](Stop stop) {
@@ -42,7 +42,7 @@ void Desktop::navigate(S path, bool reload, int step)
                     previewOpen = false;
                 }
                 folder = std::move(result);
-                view.filePath.set(folder.path);
+                view.filePath = folder.path;
                 fileRows();
             });
         },
@@ -50,7 +50,7 @@ void Desktop::navigate(S path, bool reload, int step)
             if (serial == navigation)
             {
                 reading = false;
-                view.fileInfo.set(error(e));
+                view.fileInfo = error(e);
                 layout();
             }
         },
@@ -58,29 +58,23 @@ void Desktop::navigate(S path, bool reload, int step)
 }
 void Desktop::fileRows()
 {
-    Rows rows;
-    for (auto &f : folder.files)
-    {
-        if (!config.value("hidden", true) && f.name().starts_with('.'))
-            continue;
-        rows.push_back({f.path,
-                        f.path,
-                        f.name(),
-                        {f.name(), t(f.type), f.type == "file" ? std::to_string(f.size) : "", f.mode,
-                         f.modified, f.link},
-                        Json{{"dir", f.type == "dir"},
-                             {"glyph", f.type == "dir"    ? "\ue8b7"
-                                       : f.type == "link" ? "\ue71b"
-                                       : f.type == "file" ? "\ue8a5"
-                                                          : "\ue9ce"}}});
-    }
-    std::ranges::sort(rows, [](auto &a, auto &b) {
-        return a.raw["dir"] == b.raw["dir"] ? a.name < b.name : a.raw["dir"] > b.raw["dir"];
+    fileView.deferRefresh([&] {
+        fileSource.reconcile(folder.files, &FileEntry::path);
+        fileView.setFilter([hidden = config.value("hidden", true)](const FileEntry &entry) {
+            return hidden || !entry.name().starts_with('.');
+        });
     });
+    Rows rows;
+    rows.reserve(fileView.size());
+    for (size_t i = 0; i < fileView.size(); ++i)
+    {
+        const auto &f = fileView[i];
+        const auto name = f.name();
+        rows.push_back({f.path, f.path, name, FileRow{name, f.type, t(f.type), f.mode, f.modified, f.link, f.size}});
+    }
     files.update(std::move(rows));
-    view.fileInfo.set((folder.snapshot ? t("snapshot") + " " + folder.snapshot->created : t("live")) +
-                         "   ·   " + std::to_string(files.rows.size()) + " " + t("items") + "   " +
-                         folder.warning);
+    view.fileInfo = (folder.snapshot ? t("snapshot") + " " + folder.snapshot->created : t("live")) +
+                    "   ·   " + std::to_string(files.rows.size()) + " " + t("items") + "   " + folder.warning;
     layout();
 }
 void Desktop::openFile()
@@ -98,14 +92,14 @@ void Desktop::openFile()
             if (file.type == "link")
             {
                 clipboard(hwnd, file.link);
-                view.fileInfo.set("→ " + file.link);
+                view.fileInfo = "→ " + file.link;
                 return;
             }
             previewKey = file.path;
             auto token = ++previewId;
             previewOpen = true;
             previewText = t("loading");
-            view.filePreviewSearch.set("");
+            view.filePreviewSearch = "";
             tickView();
             layout();
             Folder view{folder.id, folder.path, "", {}, folder.snapshot};
@@ -143,7 +137,7 @@ void Desktop::transfer(std::vector<fs::path> paths, bool upload)
     {
         config["downloadDir"] = str(paths.front());
         for (auto &file : folder.files)
-            if (files.picked.contains(file.path))
+            if (files.selection.containsKey(file.path))
                 pending.push_back({folder.id, folder.path, paths.front(), false, folder.snapshot, file});
     }
     total = success + (int)(failed.size() + pending.size()) + sending;
@@ -162,8 +156,8 @@ void Desktop::clearTransferRecords()
 }
 void Desktop::taskText()
 {
-    view.transferSummary.set(t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) +
-                           "     " + t("failed") + " " + std::to_string(failed.size()) + "\n" + tasks);
+    view.transferSummary = t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) +
+                           "     " + t("failed") + " " + std::to_string(failed.size()) + "\n" + tasks;
     enable("retry", !sending && !failed.empty());
     enable("cancelAll", sending || !pending.empty());
     enable("openDir", !transferDownloadDir.empty());

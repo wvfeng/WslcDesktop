@@ -1,8 +1,8 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="Prompt" Namespace="urn:wslc:views">
   <Grid Id="modalLayer" IsFocusScope="true" Spacing="0">
     <Border Id="modalBackdrop" Background="#60000000"/>
-    <Border Id="modalCard" Width="508" Height="236" HorizontalAlignment="Center" VerticalAlignment="Center"
-            CornerRadius="12" BorderThickness="1" BorderBrush="#CDD4DE" Background="#FFFFFF" Padding="22">
+    <Border Id="modalCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" Width="508" Height="236" HorizontalAlignment="Center" VerticalAlignment="Center"
+            CornerRadius="12" BorderThickness="1" Padding="22">
       <Grid Id="modalBody" RowDefinitions="32,*,0,36" Spacing="8">
         <Grid ColumnDefinitions="26,*" Spacing="10">
           <TextBlock Id="modalIcon" FontFamily="Segoe Fluent Icons" FontSize="22" VerticalAlignment="Center" Text="{Binding view.promptIcon}"/>
@@ -11,12 +11,12 @@
         <ScrollView Grid.Row="1">
           <TextBlock Id="modalMessage" TextWrapping="Wrap" FontSize="15" Text="{Binding view.promptMessage}"/>
         </ScrollView>
-        <CheckBox Id="modalAll" Grid.Row="2" Text="{Binding view.promptApplyAllCaption}" Visibility="Collapsed"/>
+        <CheckBox Id="modalAll" Grid.Row="2" Text="{DynamicResource Text_applyAll}" Visibility="Collapsed"/>
         <Grid Grid.Row="3" Id="modalButtons" HorizontalAlignment="Right" ColumnDefinitions="*,*,*,*" Spacing="8">
-          <Button Id="modalAccept" Content="{Binding view.promptAcceptCaption}" Command="{Binding act_modalAccept}" CommandMode="Sync"/>
-          <ToggleButton Grid.Column="1" Id="modalSkip" Text="{Binding view.promptSkipCaption}" Command="{Binding act_modalSkip}" CommandMode="Sync"/>
-          <ToggleButton Grid.Column="2" Id="modalRename" Text="{Binding view.promptRenameCaption}" Command="{Binding act_modalRename}" CommandMode="Sync"/>
-          <ToggleButton Grid.Column="3" Id="modalCancel" Text="{Binding view.promptCancelCaption}" Command="{Binding act_modalCancel}" CommandMode="Sync"/>
+          <Button Id="modalAccept" Content="{Binding view.promptAcceptCaption}" Command="{Binding commands.modalAccept}" CommandMode="Sync"/>
+          <ToggleButton Grid.Column="1" Id="modalSkip" Text="{DynamicResource Text_skip}" Command="{Binding commands.modalSkip}" CommandMode="Sync"/>
+          <ToggleButton Grid.Column="2" Id="modalRename" Text="{DynamicResource Text_rename}" Command="{Binding commands.modalRename}" CommandMode="Sync"/>
+          <ToggleButton Grid.Column="3" Id="modalCancel" Text="{DynamicResource Text_cancel}" Command="{Binding commands.modalCancel}" CommandMode="Sync"/>
         </Grid>
       </Grid>
     </Border>
