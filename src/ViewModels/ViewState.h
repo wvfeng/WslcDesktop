@@ -27,7 +27,7 @@ struct ViewState
     Text primaryGlyph;
 
     // Navigation
-    Text collapseCaption;
+    Visibility navTipVisibility;
     Text projectsCaption;
     Text containersCaption;
     Text imagesCaption;
@@ -37,7 +37,12 @@ struct ViewState
     Text settingsCaption;
 
     // Resources, details and file browser
-    Visibility startAndPruneVisibility;
+    Visibility showStoppedVisibility;
+    Visibility startVisibility;
+    Visibility restartVisibility;
+    Visibility terminalVisibility;
+    Visibility inspectVisibility;
+    Visibility tagVisibility;
     Visibility resourceDetailsVisibility;
     Visibility resourceListVisibility;
     Visibility detailsSplitterVisibility;
@@ -50,7 +55,7 @@ struct ViewState
     Visibility statsContentVisibility;
     Visibility statsPlaceholderVisibility;
     Text resourceSearch;
-    Text allCaption;
+    Text searchHint;
     Text startCaption;
     Text resourceCountText;
     Text maxGlyph;
@@ -65,7 +70,6 @@ struct ViewState
     Text statsHint;
     Text detailSearch;
     Text pauseCaption;
-    Text timestampsCaption;
     Text detailText;
     Text filePath;
     Text filePreviewSearch;
@@ -77,6 +81,7 @@ struct ViewState
     Visibility followProjectVisibility;
     Visibility emptyProjectsVisibility;
     Text cp_logsCaption;
+    Text projectScope;
     Text projectProfiles;
     Text projectDetails;
 
@@ -84,9 +89,6 @@ struct ViewState
     Visibility preferencesVisibility;
     Visibility runtimeLogViewVisibility;
     Visibility licensesVisibility;
-    Text languageCaption;
-    Text themeCaption;
-    Text autoCaption;
     Text refreshInterval;
     Text licenseChevron;
     Text applicationLogSearch;
@@ -100,7 +102,6 @@ struct ViewState
 
     // Action form
     Visibility runFieldsVisibility;
-    Text rmCaption;
     Text hint;
     Text commandPreview;
     Text okCaption;
@@ -108,6 +109,7 @@ struct ViewState
 
     // Status bar
     Visibility cancelOperationVisibility;
+    Visibility statusVersionsVisibility;
     Text statusMessage;
     Text appVersion;
     Text engineVersion;

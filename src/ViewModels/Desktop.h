@@ -24,6 +24,8 @@ struct Desktop
     uint32_t hostDpi = 96;
     double pixelScale() const { return (hwnd ? GetDpiForWindow(hwnd) : hostDpi) / 96.; }
     bool test;
+    bool chinese = true;
+    void loadLanguage(bool zh);
     ProcessRunner cli;
     uint64_t runtimeLogVersion = 0;
     bool logErrors = false;
@@ -68,13 +70,15 @@ struct Desktop
     bool onSplitter(POINT pt);
     void resizeDetail(int y);
     void endResize();
-    void fitHeight(int logicalHeight)
+    void fitClient(int width, int height)
     {
-        if (logicalHeight > 0 && logicalHeight != clientHeight)
+        if (width > 0 && height > 0 && (width != clientWidth || height != clientHeight))
         {
-            clientHeight = logicalHeight;
+            clientWidth = width;
+            clientHeight = height;
             layout();
         }
+        updateGridWidths();
     }
     double portColumnWidth = 0, imageTimeWidth = 0;
     void updateGridWidths();
@@ -93,6 +97,12 @@ struct Desktop
     std::stop_source directoryRead, previewRead, detailRead, transferRead, eventRead, actionRead;
     uint64_t navigation = 0, details = 0, previewId = 0;
     Folder folder;
+    bool folderRunning = false;
+    Clock::time_point folderLoaded{}, deferStatsUntil{};
+    bool fileTargetReady() const;
+    void resetFolder();
+    bool needsFolderRefresh(Clock::time_point now) const;
+    bool statsDue(Clock::time_point now) const;
     Args back, forward;
     std::deque<Transfer> pending, failed;
     bool sending = false;
@@ -119,18 +129,16 @@ struct Desktop
     void appearance(bool dark);
     void glyphColor(const S &id, bool enabled);
     const std::set<S> iconButtons = {
-        "projects",    "containers", "images",  "volumes",   "networks", "appLogs", "settings",
-        "overview",    "logs",       "files",   "stats",     "raw",      "start",   "stop",
-        "restart",     "terminal",   "tag",     "inspect",   "kill",     "remove",  "max",
-        "close",       "back",       "forward", "up",        "reload",   "crumb",   "expandPreview",
-        "hidePreview", "open",       "upload",  "uploadDir", "download", "hidden",  "jobs",
-        "cancel",      "collapse",   "primary", "refresh"};
+        "projects", "containers", "images", "volumes", "networks", "appLogs", "settings",
+        "start", "stop", "restart", "terminal", "tag", "inspect", "more", "max", "close",
+        "back", "forward", "up", "reload", "crumb", "expandPreview", "hidePreview",
+        "open", "upload", "uploadDir", "download", "jobs", "cancel", "collapse", "primary", "refresh"};
     Desktop(App &, bool);
     ~Desktop();
     sunfleck::Node node(const S &id);
     static S iconCaption(S value)
     {
-        return value.empty() ? value : "\u2003\u2003" + value;
+        return value.empty() ? value : "\u2003\u2002" + value;
     }
     void enable(S id, bool yes)
     {
@@ -149,6 +157,10 @@ struct Desktop
     bool noticeFailed = false;
     void notice(S v, bool failed = false);
     void statusColors();
+    void updateStatusVersions()
+    {
+        view.statusVersionsVisibility = visibility(!noticeFailed && kind != 5 && clientWidth - navWidth() >= 940);
+    }
     void problem(S v, S brief = {}, S context = {});
     struct Prompt
     {
@@ -168,6 +180,14 @@ struct Desktop
     void init();
     void save();
     void layout();
+    void layoutDetails();
+    void resourceMenu(bool context);
+    bool overviewJson = false;
+    S overviewText(const Row &row) const;
+    bool compactNav() const { return config.value("collapsed", clientWidth < 1100); }
+    int navWidth() const { return compactNav() ? 56 : 164; }
+    bool showColumn(uint32_t column) const;
+    void toggleColumn(uint32_t column);
     void translate();
     void initGrids();
     void tick();
@@ -184,9 +204,9 @@ struct Desktop
                 return;
             try
             {
-                if (id != "collapse" && id != "primary" && id != "ok" && id != "refresh" && id != "upload" &&
-                    id != "go" && id != "save" && id != "close" && id != "abort" && id != "licenses" &&
-                    id != "cp_up")
+                if (id != "primary" && id != "ok" && id != "upload" && id != "save" &&
+                    id != "abort" && id != "licenses" && id != "cp_up" && id != "language" && id != "theme" &&
+                    id != "auto")
                     node(id).setValue(0);
                 action(id);
             }
@@ -258,11 +278,16 @@ struct Desktop
         {
             const auto &table = owner.resourceTable();
             const auto *row = owner.resourceTable().current();
-            return row && !owner.actions &&
-                   (owner.kind == 1 || row->running != starting || table.selection.size() > 1);
+            if (!row || owner.actions)
+                return false;
+            if (owner.kind == 1 || row->running != starting)
+                return true;
+            return table.selection.size() > 1 && std::ranges::any_of(table.rows, [&](const Row &r) {
+                return r.running != starting && table.selection.containsKey(r.key);
+            });
         }
-        bool canRead() const { return !owner.reading && !owner.files.selection.empty(); }
-        bool canUpload() const { return !owner.reading && !owner.folder.snapshot && !owner.folder.id.empty(); }
+        bool canRead() const { return owner.fileTargetReady() && !owner.files.selection.empty(); }
+        bool canUpload() const { return owner.fileTargetReady() && owner.folderRunning && !owner.folder.snapshot; }
 
         void refreshAvailability()
         {
@@ -290,15 +315,20 @@ struct Desktop
 
         // Resources and details
         void all() { owner.invoke("all"); }
-        void prune() { owner.invoke("prune"); }
+        void more() { owner.invoke("more"); }
+        void showJson() { owner.invoke("showJson"); }
         sunfleck::RelayCommand &start = bind("start", [this] { return canRun(true); });
         sunfleck::RelayCommand &stop = bind("stop", [this] { return canRun(false); });
         sunfleck::RelayCommand &restart = bind("restart", [this] { return canRun(false); });
-        sunfleck::RelayCommand &terminal = bind("terminal", [this] { return canRun(false); });
+        sunfleck::RelayCommand &terminal = bind("terminal", [this] {
+            return owner.containers.selection.size() == 1 && canRun(false);
+        });
         sunfleck::RelayCommand &tag = bind("tag", [this] { return hasResource(); });
         sunfleck::RelayCommand &inspect = bind("inspect", [this] { return hasResource(); });
-        sunfleck::RelayCommand &kill = bind("kill", [this] { return canRun(false); });
-        sunfleck::RelayCommand &remove = bind("remove", [this] { return hasResource() && !owner.actions; });
+        bool canRemove() const
+        {
+            return hasResource() && !owner.actions && (owner.kind != 0 || !canRun(false));
+        }
         void overview() { owner.invoke("overview"); }
         void logs() { owner.invoke("logs"); }
         void files() { owner.invoke("files"); }
@@ -339,14 +369,9 @@ struct Desktop
         void cp_up() { owner.invoke("cp_up"); }
         void cp_start() { owner.invoke("cp_start"); }
         void cp_stop() { owner.invoke("cp_stop"); }
-        void cp_restart() { owner.invoke("cp_restart"); }
-        void cp_pull() { owner.invoke("cp_pull"); }
-        void cp_build() { owner.invoke("cp_build"); }
-        void cp_down() { owner.invoke("cp_down"); }
+        void cp_more() { owner.invoke("cp_more"); }
         void cp_logs() { owner.invoke("cp_logs"); }
         void cp_validate() { owner.invoke("cp_validate"); }
-        void cp_override() { owner.invoke("cp_override"); }
-        void cp_forget() { owner.invoke("cp_forget"); }
         void cp_copy() { owner.invoke("cp_copy"); }
         void followProject() { owner.invoke("followProject"); }
 

@@ -1,58 +1,62 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="ActionForm" Namespace="urn:wslc:views">
-  <Border Id="form" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="12">
-    <Grid RowDefinitions="*,65,40" Spacing="8">
+  <Border Id="form" Background="{DynamicResource CardFill}" Padding="16">
+    <Grid RowDefinitions="*,Auto,Auto,32" Spacing="10">
       <ScrollView>
-        <StackPanel Spacing="6">
-          <Grid ColumnDefinitions="162,*" Height="36">
-            <TextBlock Text="{Binding view.targetLabel}"/>
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="172,*" Height="32">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{Binding view.targetLabel}"/>
             <TextBox Id="targetInput" Grid.Column="1" Text="{Binding draft.target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_name}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_name}"/>
             <TextBox Id="nameInput" Grid.Column="1" Text="{Binding draft.name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_command}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_command}"/>
             <TextBox Id="commandInput" Grid.Column="1" Text="{Binding draft.command, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_publish}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_publish}"/>
             <TextBox Id="portsInput" Grid.Column="1" Text="{Binding draft.ports, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_env}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_env}"/>
             <TextBox Id="environmentInput" Grid.Column="1" Text="{Binding draft.environment, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_vol}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_vol}"/>
             <TextBox Id="volumesInput" Grid.Column="1" Text="{Binding draft.volumes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_network}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_network}"/>
             <TextBox Id="networkInput" Grid.Column="1" Text="{Binding draft.network, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_workdir}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_workdir}"/>
             <TextBox Id="workdirInput" Grid.Column="1" Text="{Binding draft.workdir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_user}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_user}"/>
             <TextBox Id="userInput" Grid.Column="1" Text="{Binding draft.user, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <Grid ColumnDefinitions="162,*" Height="36" Visibility="{Binding view.runFieldsVisibility}">
-            <TextBlock Text="{DynamicResource Text_policy}"/>
+          <Grid ColumnDefinitions="172,*" Height="32" Visibility="{Binding view.runFieldsVisibility}">
+            <TextBlock VerticalAlignment="Center" Height="26" Text="{DynamicResource Text_policy}"/>
             <TextBox Id="restartPolicyInput" Grid.Column="1" Text="{Binding draft.restartPolicy, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
           </Grid>
-          <ToggleButton Id="rm" Command="{Binding commands.rm}" CommandMode="Sync" Text="{Binding view.rmCaption}" Visibility="{Binding view.runFieldsVisibility}"/>
-          <TextBlock Id="hint" Text="{Binding view.hint}" Visibility="{Binding view.runFieldsVisibility}"/>
+          <CheckBox Id="rm" Margin="178,0,0,0" Height="28" Width="204" HorizontalAlignment="Left" Command="{Binding commands.rm}" CommandMode="Sync" Text="{DynamicResource Text_rm}" Visibility="{Binding view.runFieldsVisibility}"/>
+          <TextBlock Id="hint" Margin="178,0,0,0" FontSize="13" Foreground="{DynamicResource SecondaryText}" Text="{Binding view.hint}" TextWrapping="Wrap" Visibility="{Binding view.runFieldsVisibility}"/>
         </StackPanel>
       </ScrollView>
-      <TextBox AcceptsReturn="true" Grid.Row="1" Id="cmd" TextWrapping="Wrap" Text="{Binding view.commandPreview, Mode=OneWay}"/>
-      <Flex Grid.Row="2">
-        <ToggleButton Id="dismiss" Command="{Binding commands.dismiss}" CommandMode="Sync" Text="{DynamicResource Text_cancel}" />
-        <ToggleButton Id="create" Command="{Binding commands.create}" CommandMode="Sync" Text="{DynamicResource Text_create}" Visibility="{Binding view.runFieldsVisibility}"/>
-        <Button Id="ok" Command="{Binding commands.ok}" CommandMode="Sync" Content="{Binding view.okCaption}" />
-      </Flex>
+      <Border Grid.Row="1" Height="1" Background="{DynamicResource GridBorder}" Visibility="{Binding view.runFieldsVisibility}"/>
+      <Grid Grid.Row="2" Height="60" ColumnDefinitions="172,*" Visibility="{Binding view.runFieldsVisibility}">
+        <TextBlock Text="{DynamicResource Text_commandPreview}" Foreground="{DynamicResource SecondaryText}" Height="28" VerticalAlignment="Top"/>
+        <TextBox AcceptsReturn="true" Grid.Column="1" Id="cmd" FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding view.commandPreview, Mode=OneWay}"/>
+      </Grid>
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" Spacing="8">
+        <ToggleButton Id="dismiss" Grid.Column="1" Width="76" TextAlignment="Center" Command="{Binding commands.dismiss}" CommandMode="Sync" Text="{DynamicResource Text_cancel}"/>
+        <ToggleButton Id="create" Grid.Column="2" Width="110" TextAlignment="Center" Command="{Binding commands.create}" CommandMode="Sync" Text="{DynamicResource Text_createOnly}" Visibility="{Binding view.runFieldsVisibility}"/>
+        <Button Id="ok" Grid.Column="3" Width="138" TextAlignment="Center" Command="{Binding commands.ok}" CommandMode="Sync" Content="{Binding view.okCaption}"/>
+      </Grid>
     </Grid>
   </Border>
 </UserControl>

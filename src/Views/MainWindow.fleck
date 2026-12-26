@@ -1,34 +1,79 @@
 <Window xmlns="urn:sunfleck:v1" xmlns:views="urn:wslc:views" Model="Desktop" Title="WSLC Desktop" Width="1280" Height="800" CornerMode="Adaptive">
   <Grid Spacing="0">
-  <Grid Id="shell" ColumnDefinitions="176,*" Spacing="6" Margin="16" IsFocusScope="true">
-    <views:Navigation Id="navigationView"/>
-    <Grid Grid.Column="1" RowDefinitions="58,*,38" Spacing="6">
-      <Grid Spacing="0">
-        <Border Id="headerCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="8">
-          <Button Id="refresh" Width="116" HorizontalAlignment="Right" Command="{Binding commands.refresh}" CommandMode="Sync" Content="{DynamicResource Icon_refresh}" Visibility="{Binding view.headerActionsVisibility}"/>
-        </Border>
-        <Grid ColumnDefinitions="*,140" Margin="9,9,133,9" Spacing="8">
-          <TextBlock Id="title" Height="36" VerticalAlignment="Center" FontSize="22" FontWeight="Bold" Text="{Binding view.windowTitle}"/>
-          <Grid Id="projectSearchBox" HorizontalAlignment="Right" Width="290" ColumnDefinitions="64,*" Spacing="4" Visibility="{Binding view.projectsPageVisibility}">
-            <TextBlock Id="projectSearchLabel" Height="28" VerticalAlignment="Center" Text="{DynamicResource Text_search}"/>
-            <TextBox Id="projectSearch" Grid.Column="1" Text="{Binding view.projectSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+    <Border Background="{DynamicResource ShellFill}"/>
+    <Grid Id="shell" RowDefinitions="54,*" Spacing="0" IsFocusScope="true">
+      <Grid ColumnDefinitions="*,390,*" Spacing="0" Margin="7,0,16,0">
+        <Grid ColumnDefinitions="42,*" Spacing="10" Height="38" VerticalAlignment="Center">
+          <Grid Id="collapseBox" Spacing="0">
+            <ToggleButton Id="collapse" Command="{Binding commands.collapse}" CommandMode="Sync" Text=""/>
+            <TextBlock Id="collapseGlyph" FontFamily="Segoe Fluent Icons" FontSize="17" Height="24" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false"/>
           </Grid>
-          <Grid Id="primaryBox" Grid.Column="1" Spacing="0" Visibility="{Binding view.headerActionsVisibility}">
-            <Button Id="primary" Command="{Binding commands.primary}" CommandMode="Sync" Content="{Binding view.primaryCaption}"/>
-            <TextBlock Id="primaryGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="{Binding view.primaryGlyph}" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
-          </Grid>
+          <TextBlock Grid.Column="1" Height="24" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Text="WSLC Desktop"/>
         </Grid>
-        <Grid Id="refreshBox" Width="116" HorizontalAlignment="Right" Margin="0,9,9,9" IsHitTestVisible="false" Visibility="{Binding view.headerActionsVisibility}">
-          <TextBlock Id="refreshGlyph" FontFamily="Segoe Fluent Icons" Height="26" FontSize="18" Text="" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="false" Width="38" HorizontalAlignment="Left"/>
+        <Grid Grid.Column="1" Height="32" VerticalAlignment="Center" Spacing="0">
+          <TextBox Id="filter" Visibility="{Binding view.resourceWorkspaceVisibility}" PlaceholderText="{Binding view.searchHint}" Text="{Binding view.resourceSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+          <TextBox Id="projectSearch" Visibility="{Binding view.projectsPageVisibility}" PlaceholderText="{DynamicResource Text_searchProject}" Text="{Binding view.projectSearch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
         </Grid>
+        <CheckBox Id="all" Grid.Column="2" Width="150" HorizontalAlignment="Right" Height="32" VerticalAlignment="Center" Command="{Binding commands.all}" CommandMode="Sync" Text="{DynamicResource Text_all}" Visibility="{Binding view.showStoppedVisibility}"/>
       </Grid>
-      <views:ResourceWorkspace Id="resourcesView" Grid.Row="1" Visibility="{Binding view.resourceWorkspaceVisibility}"/>
-      <views:Projects Id="projectsView" Grid.Row="1" Visibility="{Binding view.projectsPageVisibility}"/>
-      <views:Preferences Id="preferencesView" Grid.Row="1" Visibility="{Binding view.preferencesPageVisibility}"/>
-      <views:ActionForm Id="actionFormView" Grid.Row="1" Visibility="{Binding view.actionFormVisibility}"/>
-      <views:StatusBar Id="statusView" Grid.Row="2"/>
+      <Grid Grid.Row="1" Id="body" ColumnDefinitions="56,*" Spacing="0">
+        <views:Navigation Id="navigationView"/>
+        <Border Grid.Column="1" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="8,0,0,0" Padding="0">
+          <Grid RowDefinitions="52,1,*,34" Spacing="0">
+            <Flex Id="commandBar" Margin="16,10,14,10" Spacing="6">
+              <Grid ColumnDefinitions="Auto,*" Spacing="10" ClipToBounds="true">
+                <TextBlock Id="title" VerticalAlignment="Center" Height="28" FontSize="17" FontWeight="Bold" Text="{Binding view.windowTitle}"/>
+                <TextBlock Id="count" Grid.Column="1" VerticalAlignment="Center" Height="28" FontSize="13" Foreground="{DynamicResource SecondaryText}" Text="{Binding view.resourceCountText}" Visibility="{Binding view.resourceWorkspaceVisibility}"/>
+              </Grid>
+              <Grid Id="primaryBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.headerActionsVisibility}">
+                <Button Id="primary" Command="{Binding commands.primary}" CommandMode="Sync" TextAlignment="Center" Content="{Binding view.primaryCaption}"/>
+                <TextBlock Id="primaryGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="{Binding view.primaryGlyph}" IsHitTestVisible="false"/>
+              </Grid>
+              <Border Weight="0" Width="1" Height="20" VerticalAlignment="Center" Background="{DynamicResource CardBorder}" Visibility="{Binding view.resourceWorkspaceVisibility}"/>
+              <Grid Id="startBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.startVisibility}">
+                <ToggleButton Id="start" Command="{Binding commands.start}" CommandMode="Sync" TextAlignment="Center" Text="{Binding view.startCaption}"/>
+                <TextBlock Id="startGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="stopBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.showStoppedVisibility}">
+                <ToggleButton Id="stop" Command="{Binding commands.stop}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_stop}"/>
+                <TextBlock Id="stopGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="restartBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.restartVisibility}">
+                <ToggleButton Id="restart" Command="{Binding commands.restart}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_restart}"/>
+                <TextBlock Id="restartGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="terminalBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.terminalVisibility}">
+                <ToggleButton Id="terminal" Command="{Binding commands.terminal}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_terminal}"/>
+                <TextBlock Id="terminalGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="tagBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.tagVisibility}">
+                <ToggleButton Id="tag" Command="{Binding commands.tag}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_tag}"/>
+                <TextBlock Id="tagGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="inspectBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.inspectVisibility}">
+                <ToggleButton Id="inspect" Command="{Binding commands.inspect}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_inspect}"/>
+                <TextBlock Id="inspectGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Border Weight="0" Width="1" Height="20" VerticalAlignment="Center" Background="{DynamicResource CardBorder}" Visibility="{Binding view.resourceWorkspaceVisibility}"/>
+              <Grid Id="refreshBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.headerActionsVisibility}">
+                <ToggleButton Id="refresh" Command="{Binding commands.refresh}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_refresh}"/>
+                <TextBlock Id="refreshGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+              <Grid Id="moreBox" Width="76" Weight="0" Spacing="0" Visibility="{Binding view.resourceWorkspaceVisibility}">
+                <ToggleButton Id="more" Command="{Binding commands.more}" CommandMode="Sync" TextAlignment="Center" Text="{DynamicResource Icon_more}"/>
+                <TextBlock Id="moreGlyph" FontFamily="Segoe Fluent Icons" Height="22" Width="16" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Center" TextAlignment="Center" Text="" IsHitTestVisible="false"/>
+              </Grid>
+            </Flex>
+            <Border Grid.Row="1" Background="{DynamicResource CardBorder}"/>
+            <views:ResourceWorkspace Id="resourcesView" Grid.Row="2" Visibility="{Binding view.resourceWorkspaceVisibility}"/>
+            <views:Projects Id="projectsView" Grid.Row="2" Visibility="{Binding view.projectsPageVisibility}"/>
+            <views:Preferences Id="preferencesView" Grid.Row="2" Visibility="{Binding view.preferencesPageVisibility}"/>
+            <views:ActionForm Id="actionFormView" Grid.Row="2" Visibility="{Binding view.actionFormVisibility}"/>
+            <views:StatusBar Id="statusView" Grid.Row="3"/>
+          </Grid>
+        </Border>
+      </Grid>
     </Grid>
-  </Grid>
     <views:Prompt Id="promptView" Visibility="{Binding view.promptVisibility}"/>
   </Grid>
 </Window>

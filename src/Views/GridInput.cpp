@@ -4,6 +4,8 @@ namespace
 {
 constexpr uint32_t portsColumn = 5;
 constexpr uint32_t imageTimeColumn = 5;
+constexpr uint32_t createdColumn = 6;
+constexpr uint32_t idColumn = 7;
 
 void onGridChange(void *context, ui_node *, ui_grid_change change, uint32_t column, double width, uint32_t descending)
 {
@@ -72,6 +74,20 @@ void Desktop::initGrids()
     }
 }
 
+// Keep the original column indices for saved widths, sorting and model bindings.
+bool Desktop::showColumn(uint32_t column) const
+{
+    const auto index = std::to_string(column);
+    return config.value("show0_" + index,
+                        config.contains("width0_" + index) || config.value("sort0", -1) == int(column));
+}
+
+void Desktop::toggleColumn(uint32_t column)
+{
+    config["show0_" + std::to_string(column)] = !showColumn(column);
+    updateGridWidths();
+}
+
 void Desktop::updateGridWidths()
 {
     if (kind != 0 && kind != 1)
@@ -79,17 +95,43 @@ void Desktop::updateGridWidths()
     const bool imagesPage = kind == 1;
     const auto stretch = imagesPage ? imageTimeColumn : portsColumn;
     auto grid = node(gridIds[kind]);
-    // Allow for the window, card and grid insets, scrollbar and optional tree gutter.
-    double remaining = clientWidth - (config.value("collapsed", false) ? 66 : 176) - 80 - (imagesPage ? 0 : 36);
+    // Workspace border, table insets, vertical scrollbar and optional tree gutter.
+    double remaining = clientWidth - navWidth() - 44 - (imagesPage ? 0 : 36);
+    if (!imagesPage)
+    {
+        auto setWidth = [&](uint32_t column, double width) {
+            if (grid.columnWidth(column) == width)
+                return;
+            updatingWidth = true;
+            auto result = ui_data_grid_set_column_width(grid.nativeHandle(), column, width);
+            updatingWidth = false;
+            sunfleck::detail::check(result);
+        };
+        // Fit the six default columns down to the minimum window width. Never
+        // replace a manually resized column, even if that requires scrolling.
+        constexpr double regular[]{152, 144, 124, 74, 148};
+        constexpr double compact[]{93, 91, 113, 62, 137};
+        const double fraction = std::clamp((remaining - 716.) / 146., 0., 1.);
+        for (uint32_t i = 0; i < portsColumn; ++i)
+        {
+            if (!config.contains("width0_" + std::to_string(i)))
+                setWidth(i, std::floor(compact[i] + (regular[i] - compact[i]) * fraction));
+        }
+        for (const auto column : {createdColumn, idColumn})
+        {
+            const auto key = "width0_" + std::to_string(column);
+            const double preferred = config.value(key, column == createdColumn ? 170. : 120.);
+            const double width = showColumn(column) ? std::clamp(preferred, 16., 4096.) : 0.;
+            setWidth(column, width);
+        }
+    }
     double columnWidth{};
     for (uint32_t i = 0; ui_data_grid_column_width(grid.nativeHandle(), i, &columnWidth) == UI_OK; ++i)
         if (i != stretch)
             remaining -= columnWidth;
-    double minimum = imagesPage ? 270 : 220;
-    if (!imagesPage)
-        for (const auto &row : cache[0])
-            minimum = std::max(minimum, 16. + std::get<ContainerRow>(row.data).ports.size() * 8.);
-    // A manual resize wins even if the content would prefer more space.
+    // Long port lists stay available in the overview without forcing every row
+    // to scroll. An explicit user width takes precedence over the fitted width.
+    const double minimum = imagesPage ? 270 : 220;
     const auto key = "width" + std::to_string(kind) + "_" + std::to_string(stretch);
     const double width = std::clamp(config.value(key, std::max(minimum, remaining)), 16., 4096.);
     if (imagesPage)
@@ -165,18 +207,21 @@ void Desktop::syncColumnDividers()
             double edge = grid.fromWindow(row.toWindow({})).x;
             for (uint32_t i = 1; i < count; ++i)
             {
+                if (!grid.columnWidth(i))
+                    continue;
                 edge = grid.fromWindow(cells.child(UI_VISUAL_TREE, i).toWindow({})).x;
                 mark(edge);
             }
             double next{};
-            if (count && ui_data_grid_column_width(grid.nativeHandle(), count, &next) != UI_OK)
+            if (count && grid.columnWidth(count - 1) && ui_data_grid_column_width(grid.nativeHandle(), count, &next) != UI_OK)
                 mark(edge + grid.columnWidth(count - 1));
         }
         else
         {
             double edge = 0, width{};
             for (uint32_t i = 0; ui_data_grid_column_width(grid.nativeHandle(), i, &width) == UI_OK; ++i)
-                mark(edge += width);
+                if (width)
+                    mark(edge += width);
         }
         while (used < host.childCount(UI_VISUAL_TREE))
         {
@@ -225,8 +270,8 @@ bool Desktop::click(int x, int y, bool menu)
     // hierarchy gutter and Windows context menus here.
     if (!menu && ((page != 0 && page != 5) || local.x >= 18))
         return false;
-    auto footer = node(project ? "profileLabel" : file ? "fileInfo" : "count").toWindow({});
-    double right = file && previewOpen ? node("previewBox").toWindow({}).x : clientWidth - 25;
+    auto footer = node(project ? "profileLabel" : file ? "fileInfo" : tab.empty() ? "statusCard" : "splitter").toWindow({});
+    double right = file && previewOpen ? node("previewBox").toWindow({}).x : clientWidth - 10;
     if (local.x < 0 || local.y < 28 || point.x >= right || point.y >= footer.y)
         return false;
 

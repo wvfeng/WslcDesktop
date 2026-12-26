@@ -17,8 +17,9 @@ try {
   }
   if ($Config -eq 'debug' -and !$env:SUNFLECK_SDK_ROOT) {
     $versionFile = 'lib/cmake/Sunfleck/SunfleckConfigVersion.cmake'
-    $candidates = @("../SunfleckWorkspace/sdk/local/windows-x64-debug/$versionFile", "out/sdk-debug/$versionFile")
     $version = (Get-Content -Raw cmake/Sunfleck.version).Trim()
+    $candidates = @("../SunfleckWorkspace/sdk/local/windows-x64-debug/$versionFile",
+                    "out/sdk-$version/windows-x64-debug/$versionFile", "out/sdk-debug/$versionFile")
     if (!($candidates | Where-Object { (Test-Path -LiteralPath $_) -and (Select-String -LiteralPath $_ -SimpleMatch "set(PACKAGE_VERSION `"$version`")" -Quiet) })) {
       & "$PSScriptRoot/prepare-sdk.ps1"
     }

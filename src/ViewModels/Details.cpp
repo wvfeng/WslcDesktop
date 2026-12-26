@@ -1,13 +1,75 @@
 #include "ViewModels/Desktop.h"
+#include <format>
 #include <shlwapi.h>
 namespace
 {
+void show(sunfleck::Node node, bool visible)
+{
+    ui_binding_value value{};
+    value.kind = UI_VALUE_ENUM;
+    value.integer = visibility(visible);
+    node.setPropertyValue(UI_PROPERTY_VISIBILITY, value);
+}
+
 void trimLog(S &text)
 {
     if (text.size() > 512 * 1024)
         text.erase(0, text.find('\n', text.size() - 400000) + 1);
 }
 } // namespace
+
+void Desktop::layoutDetails()
+{
+    if (tab.empty())
+        return;
+
+    // Use the regular command state and focus handling. The underline is
+    // decorative so it neither intercepts input nor shifts the tab's text.
+    const auto *row = resourceTable().current();
+    node("detailName").setText(row ? row->name.c_str() : "");
+    const uint32_t surface = darkUI ? 0x292b2e : 0xffffff;
+    const uint32_t label = darkUI ? 0xe3eaf4 : 0x243447;
+    const uint32_t accent = darkUI ? 0x90caff : 0x0f60aa;
+    for (const S id : {"overview", "logs", "files", "stats", "raw"})
+    {
+        const bool active = tab == id;
+        auto button = node(id);
+        button.setValue(active);
+        for (auto token : {UI_THEME_DIVIDER, UI_THEME_CONTROL, UI_THEME_SELECTED})
+            sunfleck::detail::check(ui_node_set_theme_color(button.nativeHandle(), token, surface));
+        sunfleck::detail::check(ui_node_set_theme_color(button.nativeHandle(), UI_THEME_TEXT,
+                                                        active ? accent : label));
+        show(node(id + "Line"), active);
+    }
+    show(node("showJson"), tab == "overview" && kind == 0);
+    node("showJson").setValue(overviewJson);
+    node("timestamps").setValue(timeLog);
+    if (tab == "files")
+        node("snapshotMode").setText(folder.snapshot ? t("snapshot").c_str() : "");
+}
+
+S Desktop::overviewText(const Row &row) const
+{
+    const auto *container = std::get_if<ContainerRow>(&row.data);
+    if (!container || overviewJson)
+        return row.raw.dump(2);
+
+    // Only use fields from the list response. Inspect remains a separate,
+    // on-demand request and the original list JSON stays available for copying.
+    S text;
+    auto add = [&](const S &label, const S &value) {
+        text += std::format("{:<12}{}\n", label, value.empty() ? "—" : value);
+    };
+    add(t("name"), row.name);
+    add(t("image"), container->image);
+    add(t("status"), container->status);
+    add(t("portsLabel"), container->ports);
+    add(t("created"), container->created);
+    add("ID", row.key);
+    if (auto project = compose::label(row, compose::projectKey); !project.empty())
+        add(t("projects"), project);
+    return text;
+}
 
 bool Desktop::resultHasFocus()
 {
@@ -19,6 +81,17 @@ bool Desktop::resultHasFocus()
 // A burst of lines should never enqueue one App::post per line (SDK queue limit 1024).
 void Desktop::LogBuffer::push(S line)
 {
+    // A container can write arbitrary bytes. Keep ordinary log lines intact.
+    // NUL would truncate both the displayed text and a text search.
+    const auto size = static_cast<int>(line.size());
+    if (line.find('\0') != S::npos || (size && !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                                                    line.data(), size, nullptr, 0)))
+    {
+        std::wstring decoded(line.size(), L'\0');
+        decoded.resize(MultiByteToWideChar(CP_UTF8, 0, line.data(), size, decoded.data(), size));
+        std::replace(decoded.begin(), decoded.end(), L'\0', L'\u2400');
+        line = utf8(decoded);
+    }
     std::lock_guard lock(mutex);
     pending += line;
     pending += '\n';
@@ -51,7 +124,7 @@ static S filtered(const S &s, const S &term)
 }
 void Desktop::followLogs()
 {
-    // ScrollView clamps the requested offset to its new extent during layout.
+    // ScrollView clamps the requested offset during layout.
     constexpr int end = 100000000;
     if (kind == 4 && followApp)
         node("appLogScroll").scrollTo(0, end);
@@ -73,34 +146,50 @@ void Desktop::renderLog()
 void Desktop::tickView()
 {
     if (tab == "files")
+    {
         view.filePreviewText = filtered(previewText, view.filePreviewSearch.value());
+    }
     else
+    {
         view.detailText = filtered(output, view.detailSearch.value());
+    }
     if (tab == "logs")
         followLogs();
 }
 void Desktop::detail(S name)
 {
+    auto row = resourceTable().current();
+    if (!folder.id.empty() && (name.empty() || kind != 0 || !row || row->target != folder.id ||
+                               row->running != folderRunning))
+        resetFolder();
+    if (name == "files" && tab == name && (reading || fileTargetReady()))
+    {
+        // Clicking the active tab or its container is not a refresh.
+        layout();
+        return;
+    }
     tab = name;
     auto token = ++details;
     logging = false;
     logBuffer.reset();
     detailRead.request_stop();
-    directoryRead.request_stop();
     previewRead.request_stop();
-    ++navigation;
     ++previewId;
-    folder = {};
-    fileSource.clear();
-    std::erase_if(failed, [](auto &task) { return bool(task.snapshot); });
-    back.clear();
-    forward.clear();
-    files.update({});
-    reading = previewOpen = false;
+    previewOpen = false;
     if (tab.empty())
         maximized = false;
+    if (tab == "files" && row)
+    {
+        deferStatsUntil = Clock::now() + 2s;
+        const S path = folder.path.empty() ? "/" : folder.path;
+        view.filePath = path;
+        if (needsFolderRefresh(Clock::now()))
+            navigate(path, folderLoaded == Clock::time_point{});
+        else
+            layout();
+        return;
+    }
     layout();
-    auto row = resourceTable().current();
     if (tab.empty() || !row)
         return;
     auto id = row->target;
@@ -108,15 +197,9 @@ void Desktop::detail(S name)
     view.detailSearch = "";
     output = t("loading");
     tickView();
-    if (tab == "files")
-    {
-        view.filePath = "/";
-        navigate("/");
-        return;
-    }
     if (tab == "overview")
     {
-        output = row->raw.dump(2);
+        output = overviewText(*row);
         tickView();
         return;
     }
@@ -215,6 +298,15 @@ void Desktop::statsTick()
                 notice(error(e), true);
         });
 }
+bool Desktop::statsDue(Clock::time_point now) const
+{
+    if (statsPending || now < nextStats)
+        return false;
+    // WSLC can block exec behind an in-flight stats request. Keep explicit
+    // statistics responsive and resume background sampling after file activity.
+    return tab == "stats" || (!reading && !sending && now >= deferStatsUntil);
+}
+
 void Desktop::tick()
 {
     std::erase_if(jobs, [](auto &j) { return j.done->load(); });
@@ -275,7 +367,10 @@ void Desktop::tick()
                 refresh(false);
         }
     }
-    if (kind == 0 && active && !statsPending && now >= nextStats && (enabled || tab == "stats") &&
+    // Leave a short window for the first user action after the list appears.
+    if (active && enabled && tab != "stats" && nextStats == Clock::time_point{})
+        nextStats = now + 1s;
+    if (kind == 0 && active && statsDue(now) && (enabled || tab == "stats") &&
         !IsIconic(hwnd))
     {
         nextStats = now + (tab == "stats" ? 2s : 5s);

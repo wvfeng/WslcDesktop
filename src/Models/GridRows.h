@@ -7,6 +7,7 @@ struct ContainerRow
 {
     std::string name, image, status, cpu, memory, ports, created, id;
     int64_t depth = 0;
+    std::string state;
     std::string level() const { return depth ? "child" : "root"; }
     bool operator==(const ContainerRow &) const = default;
 };

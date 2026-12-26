@@ -1,17 +1,56 @@
 #include "ViewModels/Desktop.h"
+
+// Only one container's current directory is retained, for the lifetime of its
+// details pane. Never use rows from an old or failed request for a transfer.
+bool Desktop::fileTargetReady() const
+{
+    return kind == 0 && tab == "files" && !reading && !folder.path.empty() &&
+           folderLoaded != Clock::time_point{} && folder.id == containers.focus;
+}
+
+bool Desktop::needsFolderRefresh(Clock::time_point now) const
+{
+    return !reading && (folderLoaded == Clock::time_point{} ||
+                        (!folder.snapshot && now - folderLoaded >= 2s));
+}
+
+void Desktop::resetFolder()
+{
+    ++navigation;
+    directoryRead.request_stop();
+    reading = false;
+    folder = {};
+    folderLoaded = {};
+    folderRunning = false;
+    back.clear();
+    forward.clear();
+    fileSource.clear();
+    files.update({});
+    std::erase_if(failed, [](auto &task) { return bool(task.snapshot); });
+}
+
 void Desktop::navigate(S path, bool reload, int step)
 {
     auto row = resourceTable().current();
-    if (!row || tab != "files")
+    if (kind != 0 || !row || tab != "files")
         return;
     path = normal(path);
+    if (folder.id.empty())
+    {
+        folder.id = row->target;
+        folderRunning = row->running;
+    }
+    else if (folder.id != row->target || folderRunning != row->running)
+        return;
     auto serial = ++navigation;
     ++previewId;
     previewRead.request_stop();
+    previewOpen = false;
     bool running = row->running;
     auto id = row->target;
     Snap snapshot = reload ? nullptr : folder.snapshot;
     reading = true;
+    deferStatsUntil = Clock::now() + 2s;
     view.fileInfo = t("loading");
     layout();
     background(
@@ -21,35 +60,36 @@ void Desktop::navigate(S path, bool reload, int step)
                 if (serial != navigation)
                     return;
                 reading = false;
-                if (result.path != folder.path)
+                folderLoaded = Clock::now();
+                deferStatsUntil = folderLoaded + 2s;
+                if (result.path != folder.path && !folder.path.empty())
                 {
-                    if (!folder.path.empty())
+                    if (step < 0)
                     {
-                        if (step < 0)
-                        {
-                            forward.push_back(folder.path);
-                            back.pop_back();
-                        }
-                        else
-                        {
-                            back.push_back(folder.path);
-                            if (step > 0)
-                                forward.pop_back();
-                            else
-                                forward.clear();
-                        }
+                        forward.push_back(folder.path);
+                        back.pop_back();
                     }
-                    previewOpen = false;
+                    else
+                    {
+                        back.push_back(folder.path);
+                        if (step > 0)
+                            forward.pop_back();
+                        else
+                            forward.clear();
+                    }
                 }
                 folder = std::move(result);
                 view.filePath = folder.path;
                 fileRows();
             });
         },
-        [this, serial](S e) {
+        [this, serial, path](S e) {
             if (serial == navigation)
             {
                 reading = false;
+                if (folder.path == path)
+                    folderLoaded = {};
+                view.filePath = folder.path.empty() ? "/" : folder.path;
                 view.fileInfo = error(e);
                 layout();
             }
@@ -79,8 +119,9 @@ void Desktop::fileRows()
 }
 void Desktop::openFile()
 {
-    if (reading || files.focus.empty())
+    if (!fileTargetReady() || files.focus.empty())
         return;
+    deferStatsUntil = Clock::now() + 2s;
     for (auto &file : folder.files)
         if (file.path == files.focus)
         {
@@ -96,6 +137,7 @@ void Desktop::openFile()
                 return;
             }
             previewKey = file.path;
+            node("previewScroll").scrollTo(0, 0);
             auto token = ++previewId;
             previewOpen = true;
             previewText = t("loading");
@@ -121,7 +163,7 @@ void Desktop::openFile()
 }
 void Desktop::transfer(std::vector<fs::path> paths, bool upload)
 {
-    if (tab != "files" || reading || folder.id.empty() || paths.empty() || (upload && folder.snapshot))
+    if (paths.empty() || !(upload ? commands.canUpload() : commands.canRead()))
         return;
     if (!sending)
     {
@@ -192,10 +234,16 @@ void Desktop::pump()
         tasks = (e.empty() ? "✓" : error(e)) + "  " + label + "   " +
                 std::to_string((Clock::now() - begin) / 1ms) + " ms\n" + previous;
         taskText();
+        if (task.upload && folder.id == task.id && folder.path == task.remote)
+        {
+            folderLoaded = {};
+            if (tab == "files" && !reading && std::ranges::none_of(pending, [&](const Transfer &next) {
+                    return next.upload && next.id == task.id && next.remote == task.remote;
+                }))
+                navigate(folder.path, true);
+        }
         if (pending.empty())
         {
-            if (tab == "files" && folder.id == task.id && task.upload && folder.path == task.remote)
-                navigate(folder.path, true);
             notice(t("completed") + " " + std::to_string(success) + " / " + std::to_string(total) + "   " +
                        error(e),
                    !failed.empty());

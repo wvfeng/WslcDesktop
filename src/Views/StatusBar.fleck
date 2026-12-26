@@ -1,10 +1,10 @@
 <UserControl xmlns="urn:sunfleck:v1" Class="StatusBar" Namespace="urn:wslc:views">
-  <Border Id="statusCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="12" BorderThickness="1" Padding="3">
-    <Grid ColumnDefinitions="*,Auto,100,104" Margin="6,0,6,0" Spacing="8">
-      <TextBlock Id="notice" Height="26" VerticalAlignment="Center" Text="{Binding view.statusMessage}"/>
-      <Button Grid.Column="1" Id="abort" Width="170" Content="{DynamicResource Text_cancel}" Command="{Binding commands.abort}" CommandMode="Sync" Visibility="{Binding view.cancelOperationVisibility}"/>
-      <TextBlock Grid.Column="2" Id="appVersion" Height="26" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding view.appVersion}"/>
-      <TextBlock Grid.Column="3" Id="version" Height="26" VerticalAlignment="Center" TextAlignment="Right" Text="{Binding view.engineVersion}"/>
+  <Border Id="statusCard" Background="{DynamicResource CardFill}" BorderBrush="{DynamicResource CardBorder}" CornerRadius="0" BorderThickness="0,1,0,0" Padding="0">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,0,14,1" Spacing="8">
+      <TextBlock Id="notice" FontSize="13" TextTrimming="CharacterEllipsis" Height="26" VerticalAlignment="Center" Text="{Binding view.statusMessage}"/>
+      <Button Grid.Column="1" Id="abort" Width="96" TextAlignment="Center" Content="{DynamicResource Text_cancel}" Command="{Binding commands.abort}" CommandMode="Sync" Visibility="{Binding view.cancelOperationVisibility}"/>
+      <TextBlock Grid.Column="2" Id="appVersion" Width="100" Height="26" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextAlignment="Right" Text="{Binding view.appVersion}" Visibility="{Binding view.statusVersionsVisibility}"/>
+      <TextBlock Grid.Column="3" Id="version" Width="104" Height="26" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextAlignment="Right" Text="{Binding view.engineVersion}" Visibility="{Binding view.statusVersionsVisibility}"/>
     </Grid>
   </Border>
 </UserControl>

@@ -9,8 +9,9 @@ try {
     Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
   }
   if (!$Source) { $Source = '../SunfleckWorkspace/core' }
-  $build = "$PWD/out/sdk-debug-build"
-  $install = "$PWD/out/sdk-debug"
+  $version = (Get-Content -Raw cmake/Sunfleck.version).Trim()
+  $build = "$PWD/out/sdk-$version/debug-build"
+  $install = "$PWD/out/sdk-$version/windows-x64-debug"
   cmake -S $Source -B $build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DUI_BUILD_CSHARP=OFF -DUI_BUILD_DEMOS=OFF -DUI_BUILD_TOOLS=ON -DBUILD_TESTING=OFF
   if ($LASTEXITCODE) { throw 'Sunfleck SDK configure failed' }
   cmake --build $build --parallel 6

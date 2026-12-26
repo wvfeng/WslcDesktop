@@ -45,6 +45,7 @@ void Desktop::statusColors()
 void Desktop::notice(S msg, bool failed)
 {
     noticeFailed = failed;
+    updateStatusVersions();
     view.statusMessage = (failed ? "⚠  " : "") + firstLine(error(msg));
     statusColors();
 }

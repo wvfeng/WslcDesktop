@@ -15,24 +15,24 @@ WSLC Desktop 是 Windows 11 x64 上的容器管理工具。你可以在一个窗
 
 1. 安装包含 WSLC 的 WSL。通过 `wslc --version` 检查，本项目使用 3.0.5.0 验证。参阅 [微软 WSLC 文档](https://learn.microsoft.com/en-us/windows/wsl/wsl-container)。
 2. 只需复制 `WslcDesktop.exe` 并双击运行。使用 ZIP 时先解压其中的 EXE。语言、界面和许可均已内嵌，不需要同目录 DLL 或单独安装 VC++ 运行库。通常使用与命令行相同的普通用户权限，提升权限可能进入另一个会话。
-3. 在镜像页选择「拉取」，输入镜像引用。选中镜像后点击「运行」。启动命令示例为 `sleep 3600`，端口示例为 `8080:80/tcp`，多项映射、环境变量或挂载用英文分号分隔。创建按钮只创建容器。命令预览遮蔽环境变量值和附加命令参数。
-4. 单击资源行打开详情，Ctrl 单击多选，右键打开菜单，双击容器进入文件页。上下拖动列表和详情之间的圆角手柄可调整详情高度，拖动时按 Esc 取消。右上角的斜箭头可最大化或还原详情。F5 刷新当前列表或文件夹，Esc 收起详情或退出表单。清理会影响整个当前会话，请阅读确认提示。删除运行中的容器前请先停止。
+3. 在镜像页选择「拉取」，输入镜像引用。选中镜像后点击「从镜像新建」，也可以在容器页直接点「新建容器…」。启动命令示例为 `sleep 3600`，端口示例为 `8080:80/tcp`，多项映射、环境变量或挂载用英文分号分隔。「仅创建」保留停止状态，「创建并启动」会直接运行容器。命令预览遮蔽环境变量值和附加命令参数。
+4. 单击资源行打开详情，Ctrl 单击多选，右键打开菜单，双击容器进入文件页。上下拖动列表和详情之间的圆角手柄可调整详情高度，拖动时按 Esc 取消。右上角的斜箭头可最大化或还原详情。F5 刷新当前列表或文件夹，Esc 收起详情或退出表单。在「概览」可查看完整端口、创建时间、ID 和原始 JSON。创建时间和 ID 列可从「更多」中打开。删除前请先停止所选容器。清理会影响整个当前会话，搜索条件不会缩小清理范围。
 5. 应用日志和容器日志默认自动滚到底部。可分别关闭自动滚动以阅读旧记录，新日志仍会接收。再次开启会直接定位到末尾。容器日志可暂停、按行筛选，恢复时重新获取最近 500 行。终端使用 /bin/sh。资源统计显示 CPU 和内存最近 60 次采样的独立缩放趋势图，以及网络收发、磁盘读写和进程数。
 6. 设置可查看第三方许可，切换中英文、系统/浅色/深色主题及自动刷新。设置保存在 `%LOCALAPPDATA%\WslcDesktop.Sunfleck\settings.json`。主窗口启动时直接恢复上次关闭时的位置和大小。首次启动或原显示器不可用时使用系统默认位置。
-7. 左侧「日志」实时显示应用事件、WSLC 命令摘要、耗时和退出码。Compose 命令带项目名和操作名。可搜索、仅看错误、复制当前筛选结果或清空。最近 500 条记录只保存在内存，退出后清空。环境变量值、构建参数、容器启动脚本、文件内容和原始命令输出不写入运行日志。要查看服务输出，请使用项目或容器内的「日志」。
+7. 左侧「应用日志」实时显示应用事件、WSLC 命令摘要、耗时和退出码。Compose 命令带项目名和操作名。可搜索、仅看错误、复制当前筛选结果或清空。最近 500 条记录只保存在内存，退出后清空。环境变量值、构建参数、容器启动脚本、文件内容和原始命令输出不写入运行日志。要查看服务输出，请使用项目或容器内的「日志」。
 8. 部署前在项目页核对配置摘要。应用内弹窗显示项目名、服务数量和操作风险，按 Esc 可取消。操作失败时底部状态栏以红色提示，完整的项目错误信息可在项目页查看。
 
 ## Compose 项目
 
-展开项目就能看到每个服务的运行状态。图中的 `web-stack` 有两个服务，Redis 已启动，`web` 尚未部署。下方的配置摘要列出了端口映射和服务依赖，方便部署前核对。
+展开项目就能看到每个服务的运行状态。图中的 `web-stack` 有两个已启用的服务，Redis 已启动，`web` 尚未部署。`metrics` 所需的 `debug` Profile 未启用。下方的配置摘要列出了端口映射和服务依赖，方便部署前核对。
 
 ![Compose 项目页，展示 Redis 和 Nginx 的运行状态、镜像及配置摘要](docs/screenshots/projects.png)
 
 1. 打开「项目 → 导入项目」，选择本地 `compose.yaml`、`compose.yml` 或 `docker-compose.yml`。可使用 [Redis 双服务示例](examples/redis/compose.yaml)。导入只读取配置，部署前先核对镜像、端口、挂载和构建目录。只使用可信项目。
-2. 需要叠加配置时，点「覆盖文件」按顺序添加。后续可清空覆盖列表。相对路径以第一个文件的目录为基准。项目列表和配置摘要会显示未启用 Profile 的服务。要将它们纳入部署，在 Profiles 填写逗号分隔的名称或 `*`，点击「校验配置」应用。留空仅启用未指定 Profile 的服务。修改配置后按 F5 重新载入。
+2. 需要叠加配置时，点「更多 → 管理叠加配置…」按顺序添加 Compose 文件。再次打开同一菜单可继续添加或清空叠加配置列表。相对路径以第一个文件的目录为基准。项目列表和配置摘要会显示未启用 Profile 的服务。要将它们纳入部署，在 Profiles 填写逗号分隔的名称或 `*`，点击「校验配置」应用。留空仅启用未指定 Profile 的服务。修改配置后按 F5 重新载入。
 3. 点击「部署」按依赖顺序创建并启动。重复部署会复用未变的容器。配置或本地镜像 ID 变化时会删除并重建相应容器，其可写层会丢失。需要持久化的数据请使用命名卷或目录挂载。部署失败或取消后可能保留部分资源，修复后可重新部署。
 4. 点击项目行展开或折叠。项目页的按钮作用于选中项目，单个服务的终端、文件、详情等操作在「容器」页的项目分组中。项目日志汇总每个容器最近 120 行，默认自动滚到底部。关闭「自动滚到底部」可在继续接收日志时阅读旧记录，重新开启会跳到最新一行。点击「暂停」或「取消」可停止接收。日志可能包含应用输出的敏感内容。
-5. 「停止」保留容器。「拆除」经确认后删除该项目所有受管容器和自建网络，包括旧服务和未启用的服务，保留数据卷、镜像及外部资源。「移出列表」仅删除本机项目登记。项目路径和名称用于识别归属，移动文件或改名前建议先拆除。已有 Docker 数据需要另行迁移。
+5. 「停止」保留容器。「更多 → 拆除项目资源」经确认后删除该项目所有受管容器和自建网络，包括旧服务和未启用的服务，保留数据卷、镜像及外部资源。「更多 → 仅移出列表」只删除本机项目登记。项目路径和名称用于识别归属，移动文件或改名前建议先拆除。已有 Docker 数据需要另行迁移。
 
 实现基于 yaml-cpp 和 WSLC CLI，无需 Docker Desktop。设置只记录文件路径、项目名和 Profiles。项目摘要仅列出环境变量名称。项目名优先读取同目录 `.env` 中的 `COMPOSE_PROJECT_NAME`，其次是顶层 `name` 和所在目录名。遇到重名且不属于当前项目的资源会中止，可使用 `external: true` 显式引用已有卷或网络。
 
@@ -47,6 +47,7 @@ WSLC Desktop 是 Windows 11 x64 上的容器管理工具。你可以在一个窗
 ![容器文件浏览器，展示目录、符号链接、上传下载工具栏和 Nginx 配置预览](docs/screenshots/files.png)
 
 - 双击进入目录或预览文本。可直接输入 Linux 绝对路径并点「前往」，右侧路径菜单可跳转到祖先目录。支持拖放文件或目录到文件表格。拖放需要资源管理器和应用处于相同权限级别。
+- 同一容器内切换详情页签会保留目录位置和前进、后退记录。返回「文件」时立即显示上次的列表，实时目录超过 2 秒会在后台更新。重复点击当前页签不会重新加载。按 F5 或文件工具栏的刷新按钮可立即重新读取。切换容器、运行状态变化或关闭详情时会清除缓存。
 - 上传目标为当前目录，下载时选择本地目录。Ctrl 多选后批量传输。遇到冲突可覆盖、合并目录、跳过、重命名或取消。队列按项目展示进度和耗时，取消操作可能留下部分数据。传输时不要在外部同时修改目标路径。
 - 已停止容器及缺少目录工具的镜像使用只读 TAR 快照。刷新会重新导出，挂载卷内容不包含在快照内。导出和下载需在临时目录预留足够空间。快照不会启动容器。符号链接只展示目标，归档中的链接、特殊文件及危险路径会阻止对应提取。
 - 预览上限 2 MiB，最多展示前 256 KiB。支持 UTF-8 和带 BOM 的 UTF-16。搜索按行筛选。文件名含换行、特殊设备、Windows 不允许的名称及非 UTF-8 文件名不在支持范围。部分精简镜像没有终端或目录工具。
@@ -54,15 +55,15 @@ WSLC Desktop 是 Windows 11 x64 上的容器管理工具。你可以在一个窗
 
 ## 开发
 
-应用使用 C++20、Sunfleck 1.2.0 安装式 SDK、Fleck 和内置 Fluent 2 主题，通过系统 `wslc.exe` 管理当前 Windows 用户的默认会话。
+应用使用 C++20、Sunfleck 1.2.3 安装式 SDK、Fleck 和内置 Fluent 2 主题，通过系统 `wslc.exe` 管理当前 Windows 用户的默认会话。
 
 使用 VS Code 打开 `WslcDesktop.code-workspace`。按 `Ctrl+Shift+B` 构建 Debug 并生成 IntelliSense 编译数据库，按 `F5` 在构建后启动调试。任务菜单还提供 Release 构建、Debug 测试和单文件 EXE 发布。Fleck 语言服务默认使用相邻 SunfleckWorkspace 中的开发工具，工作区仅打开本工程。
 
 安装 Visual Studio 的桌面 C++ 工具、Windows SDK、CMake 3.25+、Ninja、PowerShell 7 和 vcpkg，确保 vcpkg 位于 PATH。默认 SDK 根目录为相邻的 SunfleckWorkspace/sdk/local，也可设置 SUNFLECK_SDK_ROOT，下面应有 windows-x64 和 windows-x64-debug。SDK 需含 CMake 导出、静态库、fleckc 和许可。应用只通过 find_package 使用安装式 SDK。
 
-Release 和 RelWithDebInfo 均使用 [Sunfleck 1.2.0 正式版](https://github.com/wvfeng/sunfleck-core/releases/tag/v1.2.0) 的 Windows x64 SDK。`sunfleck_link_msvc` 为 Release 选择 /MT 静态库，为 RelWithDebInfo 选择 /MD 静态库。只构建发布版时，可将 `SUNFLECK_MT_SDK` 指向 `Sunfleck-SDK-windows-x64.zip` 的解压目录。若默认目录的 Debug SDK 与 `cmake/Sunfleck.version` 不匹配，首次 Debug 构建会通过 `scripts/prepare-sdk.ps1` 从相邻的 `SunfleckWorkspace/core`（可由 `SUNFLECK_CORE_ROOT` 指定）独立安装 Debug SDK 到 `out/sdk-debug`，不会修改框架目录。
+Release 和 RelWithDebInfo 均使用 [Sunfleck 1.2.3 正式版](https://github.com/wvfeng/sunfleck-core/releases/tag/v1.2.3) 的 Windows x64 SDK。`sunfleck_link_msvc` 为 Release 选择 /MT 静态库，为 RelWithDebInfo 选择 /MD 静态库。未指定 `SUNFLECK_SDK_ROOT` 时，也可将官方压缩包解压到 `out/sdk-1.2.3/windows-x64` 作为备用 SDK。只构建发布版时，可将 `SUNFLECK_MT_SDK` 指向 `Sunfleck-SDK-windows-x64.zip` 的解压目录。若默认目录的 Debug SDK 与 `cmake/Sunfleck.version` 不匹配，首次 Debug 构建会通过 `scripts/prepare-sdk.ps1` 从相邻的 `SunfleckWorkspace/core`（需检出对应版本，也可通过 `SUNFLECK_CORE_ROOT` 指定同版本源码）独立安装 Debug SDK 到 `out/sdk-1.2.3/windows-x64-debug`，不会修改框架目录。
 
-主窗口使用 `CornerMode="Adaptive"`。折叠按钮、刷新按钮与三处表头直接嵌入对应外框，由 SDK 根据四边间距逐角计算。对隔着 Grid 或 ScrollView 的同组面板，使用 `sunfleck::resolve_corner_radius` 根据外框半径、描边和内边距统一计算。分隔条和选中标记保留胶囊形状。
+主窗口保留系统标题栏，左侧导航可以折叠。搜索栏、命令栏和状态栏共用一个内容区，列表与详情之间可拖动调整高度。普通命令由 [CommandStyle.h](src/Views/CommandStyle.h) 按本地化文字与图标的实际宽度排版，详情页签用下划线标记当前页。
 
 ```powershell
 ./scripts/build.ps1 debug
@@ -76,7 +77,8 @@ Release 和 RelWithDebInfo 均使用 [Sunfleck 1.2.0 正式版](https://github.c
 - `src/App` 管理窗口、输入事件与程序生命周期。[MainWindow.fleck](src/Views/MainWindow.fleck) 组合各个子视图。构建时 `fleckc` 递归分析 `UserControl` 和模板，一次生成页面资源与 `main_page.hpp`。[DesktopView.cpp](src/Views/DesktopView.cpp) 加载页面，并按命名作用域查找、缓存静态节点。
 - src/ViewModels 负责页面和任务状态。每个资源类型分别维护查询序号，强制请求合并到下一次查询。空结果清空集合，查询失败保留旧数据。文件页按容器及目录请求序号丢弃过期结果。
 - src/Engine 和 src/Services 负责 CLI、TAR 和传输。IProcessRunner 是进程测试替身的注入点。可通过 WslcDesktop_WSLC_PATH 指向自定义 wslc.exe。普通列表查询超时 30 秒。
-- CTest 默认只运行离线测试。运行 `out/release/tests.exe --integration` 前需准备 busybox:1.37.0。此项会在当前默认会话创建并删除专用资源。桌面程序 `--smoke` 会实际只读查询容器和镜像后退出，需至少一个本地镜像。使用 `--test-capture` 可在工作目录输出模拟页面截图和调试信息。
+- CTest 默认只运行离线测试。运行 `out/release/tests.exe --integration` 前需准备 busybox:1.37.0。此项会在当前默认会话创建并删除专用资源。桌面程序 `--smoke` 会实际只读查询容器和镜像后退出，需至少一个本地镜像。
+- `--test-capture` 在工作目录输出离线回归截图和布局信息。`--test-gallery` 用示例数据输出浅色和深色容器页及文件预览。`--test-startup` 在 `startup-us.csv` 追加两列微秒值，分别为进入应用初始化到首帧、到首批两条示例数据渲染完成的耗时。计时使用离线软件渲染，不包含进程创建和 WSLC 查询。
 
 ## 从 Fleck 找到对应的 C++ 代码
 
@@ -90,7 +92,7 @@ Release 和 RelWithDebInfo 均使用 [Sunfleck 1.2.0 正式版](https://github.c
 | `{Binding commands.start}` | `Commands::start` 通过 `RelayCommand` 绑定操作和可用条件。选中项或任务状态变化时，`refreshAvailability()` 同步按钮状态和图标颜色。 |
 | `{Binding draft.target, Mode=TwoWay}` | `ActionDraft::setTarget` 在输入时校验目标，通过 `ObservableValidator` 报告错误。命令行构造和表单共用 `ActionFields::validTarget()`。 |
 | `{Binding containers.source}` | [Table.h](src/ViewModels/Table.h) 中的可观察集合。列上的 `{Binding image}` 读取当前 `ContainerRow` 的字段。 |
-| `{DynamicResource Text_name}` | [Desktop.cpp](src/ViewModels/Desktop.cpp) 的 `translate()` 从语言包加载文字。`Icon_` 和 `Tab_` 为图标留出间距。主题色由 `appearance()` 发布。 |
+| `{DynamicResource Text_name}` | [Desktop.cpp](src/ViewModels/Desktop.cpp) 的 `loadLanguage()` 在创建页面前或语言切换时加载界面文案。`Icon_` 为图标留出间距。构建时 [FleckPages.cmake](cmake/FleckPages.cmake) 从 Fleck 文件中提取需要发布的文案键。主题色由 `appearance()` 发布。 |
 
 ## 数据表与绑定
 

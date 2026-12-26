@@ -9,6 +9,27 @@ S joined(const Args &list)
         s += (s.empty() ? "" : ",") + v;
     return s;
 }
+
+bool projectCommandAvailable(const Desktop &desktop, const compose::Project *project, std::string_view op)
+{
+    if (op == "logs" && desktop.projectJob == "logs")
+        return true;
+    if (op == "copy")
+        return project != nullptr;
+    if (desktop.actions || desktop.readingProjects)
+        return false;
+    if (op == "import")
+        return true;
+    if (!project)
+        return false;
+    // Invalid configurations can still be corrected or removed from the local list.
+    if (op == "validate" || op == "override" || op == "forget" || op == "more")
+        return true;
+    if (!project->error.empty())
+        return false;
+    return op != "build" ||
+           std::ranges::any_of(project->services, [](const auto &service) { return !service.build.empty(); });
+}
 } // namespace
 compose::Project *Desktop::currentProject()
 {
@@ -24,26 +45,15 @@ void Desktop::projectLayout()
     bool busy = actions || readingProjects;
     view.primaryCaption = iconCaption(t("importProject"));
     view.primaryGlyph = "\ue8e5";
+    view.projectScope = current ? t("projectScope") + "  ·  " + current->name : "";
     enable("profileInput", !busy);
     const bool streaming = projectJob == "logs";
     view.followProjectVisibility = visibility(streaming);
     view.emptyProjectsVisibility = visibility(projectTable.rows.empty());
     enable("projectSearch", !busy);
     view.cp_logsCaption = t(streaming ? "pause" : "cp_logs");
-    for (const S op : {"up", "start", "stop", "restart", "pull", "build", "down", "logs",
-                       "validate", "override", "forget", "copy"})
-    {
-        bool available = (!busy && current) || (op == "logs" && streaming);
-        if (op == "build" && current)
-            available =
-                available && std::ranges::any_of(current->services, [](auto &s) { return !s.build.empty(); });
-        if (op == "copy")
-            available = current != nullptr;
-        if (current && !current->error.empty() && op != "validate" && op != "forget" && op != "override" &&
-            op != "copy")
-            available = false;
-        enable("cp_" + op, available);
-    }
+    for (const S op : {"up", "start", "stop", "logs", "more", "validate", "copy"})
+        enable("cp_" + op, projectCommandAvailable(*this, current, op));
     S content = projectOutput;
     if (content.empty())
     {
@@ -218,6 +228,26 @@ void Desktop::loadProjects(Json entries, S select, bool commit)
 }
 void Desktop::projectAction(S op)
 {
+    auto p = currentProject();
+    if (!projectCommandAvailable(*this, p, op))
+        return;
+    if (op == "more")
+    {
+        const Args options{"restart", "pull", "build", "", "override", "", "down", "forget"};
+        Args labels;
+        std::set<int> disabled;
+        for (const auto &item : options)
+        {
+            if (!item.empty() && !projectCommandAvailable(*this, p, item))
+                disabled.insert(static_cast<int>(labels.size()));
+            labels.push_back(item.empty() ? "" : t("cp_" + item));
+        }
+        const auto target = projectKey;
+        int index = popup(hwnd, labels, disabled);
+        if (index >= 0 && !options[index].empty() && target == projectKey)
+            projectAction(options[index]);
+        return;
+    }
     if (op == "logs" && projectJob == "logs")
     {
         actionRead.request_stop();
@@ -228,9 +258,6 @@ void Desktop::projectAction(S op)
         clipboard(hwnd, view.projectDetails.value());
         return;
     }
-    if (readingProjects || actions)
-        return;
-    auto p = currentProject();
     if (op == "import" || op == "override" || op == "validate")
     {
         Json entries = Json::array();
@@ -291,8 +318,6 @@ void Desktop::projectAction(S op)
         loadProjects(entries, key, true);
         return;
     }
-    if (!p)
-        return;
     if (op == "forget")
     {
         confirm(t("cp_forget") + "  ·  " + p->name, t("forgetProject"), t("cp_forget"),
@@ -307,8 +332,6 @@ void Desktop::projectAction(S op)
                 });
         return;
     }
-    if (!p->error.empty())
-        return;
     if (joined(split(view.projectProfiles.value(), ',')) != joined(p->profiles))
     {
         problem("@applyProfiles");
@@ -320,7 +343,8 @@ void Desktop::projectAction(S op)
         S message = t(op == "up" ? "deployConfirm" : op == "build" ? "buildConfirm" : "downConfirm");
         if (op == "up")
             message = t("activeServices") + "  " + std::to_string(p->services.size()) + "\n\n" + message;
-        confirm(title, message, t("cp_" + op), [this, op, project = *p] { runProject(op, project); });
+        confirm(title, message, t(op == "down" ? "remove" : "cp_" + op),
+                [this, op, project = *p] { runProject(op, project); });
         return;
     }
     runProject(op, *p);

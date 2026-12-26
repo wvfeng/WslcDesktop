@@ -1,4 +1,5 @@
 #include "ViewModels/Desktop.h"
+#include "Views/CommandStyle.h"
 #include <sunfleck/dock.hpp>
 #include <shlwapi.h>
 #include "App/Resources.h"
@@ -6,7 +7,6 @@
 #include <map>
 
 static Args pages = {"containers", "images", "volumes", "networks", "appLogs", "settings", "projects"};
-static Args modes = {"system", "light", "dark"};
 Desktop::Desktop(App &a, bool h) : app(a), test(h)
 {
     wchar_t path[32768]{};
@@ -22,6 +22,9 @@ Desktop::Desktop(App &a, bool h) : app(a), test(h)
                 config = j;
         }
     }
+    // Load the initial dictionary before the page exists. Each later resource
+    // change would otherwise visit the full visual tree looking for bindings.
+    loadLanguage(config.value("zh", PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE));
 }
 Desktop::~Desktop()
 {
@@ -110,7 +113,7 @@ void Desktop::init()
             UI_DROP_FILES,
             [](ui_node *, const ui_drop_data *data, void *ctx) -> int {
                 auto &d = *static_cast<Desktop *>(ctx);
-                if (d.modal() || d.tab != "files" || d.reading || d.folder.snapshot || d.folder.id.empty())
+                if (d.modal() || !d.commands.canUpload())
                     return 0;
                 try
                 {
@@ -160,9 +163,10 @@ void Desktop::appearance(bool dark)
         app.setResource(key, value);
         return rgb;
     };
-    color("RowNormal", 0xf7f9fb, 0x2d2d2d);
+    const auto shell = color("ShellFill", 0xf3f4f6, 0x202124);
+    color("RowNormal", 0xffffff, 0x292b2e);
     color("RowHover", 0xe1effe, 0x374656);
-    color("RowSelected", 0xcde6ff, 0x274969);
+    color("RowSelected", 0xe0efff, 0x274969);
     color("RowSelectedHover", 0xb8dbff, 0x315d82);
     color("RowInactive", 0xffefce, 0x44351f);
     color("RowInactiveHover", 0xffe4ae, 0x513d23);
@@ -173,35 +177,15 @@ void Desktop::appearance(bool dark)
     color("CardBorder", 0xdfe3e8, 0x3d4146);
     const auto resultSurface = color("PanelFill", 0xf3f6fa, 0x1e2024);
     const auto line = color("PanelBorder", 0xd2dae3, 0x46515e);
-    color("MetricFill", 0xf7f9fc, 0x21252b);
-    color("MetricBorder", 0xdfe6ef, 0x41464d);
     color("SecondaryText", 0x50647a, 0xb5c5d9);
     color("CpuText", 0x0d60b3, 0x79c1ff);
     color("MemoryText", 0x00786b, 0x51d9c3);
+    color("RunningMark", 0x10734d, 0x71d6a6);
     color("GridBorder", 0xe4e8ed, 0x41464d);
-    const auto heading = color("GridHeading", 0xedf2f8, 0x353b43);
-    color("GridRule", 0xc3cfdd, 0x586779);
+    const auto heading = color("GridHeading", 0xffffff, 0x292b2e);
+    color("GridRule", 0xdde1e7, 0x444950);
     color("SplitterGrip", 0xaebaca, 0x738295);
     statusColors();
-    // Grids and scroll views stop the SDK's parent geometry lookup. Use the
-    // containing card's uniform inset as the common radius for its panel group.
-    auto panels = [&](const char *card, std::initializer_list<const char *> children) {
-        auto outer = node(card);
-        const double radius = outer.propertyValue(UI_PROPERTY_CORNER_RADIUS).geometry[0];
-        const double padding = outer.propertyValue(UI_PROPERTY_PADDING).number;
-        const double stroke = outer.propertyValue(UI_PROPERTY_BORDER_THICKNESS).geometry[0];
-        const double inner = sunfleck::resolve_corner_radius(radius, 0, padding + stroke, UI_CORNER_ADAPTIVE);
-        const double corners[]{inner, inner, inner, inner};
-        ui_binding_value value{};
-        value.kind = UI_VALUE_CORNER_RADIUS;
-        value.geometry = corners;
-        for (auto id : children)
-            node(id).setPropertyValue(UI_PROPERTY_CORNER_RADIUS, value);
-    };
-    panels("top", {"mainFrame"});
-    panels("detail", {"fileFrame", "transfers", "cpuCard", "memCard", "netCard", "diskCard", "pidCard"});
-    panels("projectCard", {"projectFrame", "projectInfoBox"});
-    panels("options", {"licensePanel", "logPanel"});
     for (auto id : resultIds)
     {
         auto result = node(id).nativeHandle();
@@ -212,43 +196,43 @@ void Desktop::appearance(bool dark)
     }
     for (auto id : gridIds)
         sunfleck::detail::check(ui_node_set_theme_color(node(id).nativeHandle(), UI_THEME_CONTROL, heading));
-    for (auto id : {"cp_start", "cp_stop", "cp_restart", "cp_pull", "cp_build", "cp_down", "cp_logs",
-                    "cp_validate", "cp_override", "cp_forget", "cp_copy", "profileInput", "projectSearch"})
+    for (auto id : {"cp_start", "cp_stop", "cp_logs", "cp_more", "cp_validate", "cp_copy",
+                    "dismiss", "create", "go", "pause", "copy", "copyPreview", "copyStats", "logClear",
+                    "retry", "cancelAll", "openDir", "clearTransfers", "closeTransfers", "licenses"})
     {
         auto control = node(id).nativeHandle();
         ui_node_set_theme_color(control, UI_THEME_DIVIDER, line);
-        ui_node_set_theme_color(control, UI_THEME_CONTROL, dark ? 0x30353b : 0xf4f6f9);
-        if (S(id) == "cp_down")
-            ui_node_set_theme_color(control, UI_THEME_TEXT, dark ? 0xff9999 : 0xb63339);
+        ui_node_set_theme_color(control, UI_THEME_CONTROL, dark ? 0x343639 : 0xfdfdfd);
     }
     for (auto &id : iconButtons)
     {
-        bool primary = id == "primary" || id == "collapse" || id == "upload" || id == "refresh";
-        bool nav = std::ranges::find(pages, id) != pages.end();
+        bool primary = id == "primary" || id == "upload";
+        bool nav = id == "collapse" || std::ranges::find(pages, id) != pages.end();
         auto button = node(id);
         auto tint = [&](ui_theme_color token, uint32_t color) {
             sunfleck::detail::check(ui_node_set_theme_color(button.nativeHandle(), token, color));
         };
-        tint(UI_THEME_DIVIDER, nav ? surface : line);
-        tint(UI_THEME_CONTROL, nav ? surface : (dark ? 0x30353b : 0xf4f6f9));
+        tint(UI_THEME_DIVIDER, nav ? shell : line);
+        tint(UI_THEME_CONTROL, nav ? shell : (dark ? 0x343639 : 0xfdfdfd));
+        if (nav)
+            tint(UI_THEME_SELECTED, dark ? 0x383c41 : 0xe4e7eb);
         if (!primary)
             tint(UI_THEME_TEXT, dark ? 0xe3eaf4 : 0x243447);
         glyphColor(id, true);
     }
-    for (auto id : {"filter", "path", "find", "previewFind", "prune", "all", "pause", "timestamps", "copy",
-                    "copyPreview", "logSearch", "logErrors", "logClear", "modalCancel", "modalRename",
-                    "modalSkip", "followApp", "followContainer", "followProject", "copyStats"})
+    for (auto id : {"filter", "projectSearch", "profileInput", "path", "find", "previewFind", "logSearch",
+                    "modalCancel", "modalRename", "modalSkip", "interval", "language", "theme",
+                    "targetInput", "nameInput", "commandInput", "portsInput", "environmentInput",
+                    "volumesInput", "networkInput", "workdirInput", "userInput", "restartPolicyInput"})
         sunfleck::detail::check(
             ui_node_set_theme_color(node(id).nativeHandle(), UI_THEME_DIVIDER, dark ? 0x667382 : 0xbfcbd7));
 }
 void Desktop::glyphColor(const S &id, bool enabled)
 {
-    bool primary = id == "primary" || id == "collapse" || id == "upload" || id == "refresh";
-    uint32_t tint = darkUI ? 0x9aceff : 0x165e97;
+    bool primary = id == "primary" || id == "upload";
+    uint32_t tint = darkUI ? 0xe2e6ec : 0x303a45;
     if (primary)
         tint = darkUI ? 0x102537 : 0xffffff;
-    if (id == "remove" || id == "kill")
-        tint = darkUI ? 0xff9999 : 0xb63339;
     if (id == "start")
         tint = darkUI ? 0x80d6ac : 0x13734b;
     if (!enabled)
@@ -257,15 +241,33 @@ void Desktop::glyphColor(const S &id, bool enabled)
     v.kind = UI_VALUE_COLOR;
     v.integer = 0xff000000u | tint;
     node(id + "Glyph").setPropertyValue(UI_PROPERTY_FOREGROUND, v);
-    if (std::ranges::find(pages, id) == pages.end())
+    if (id != "collapse" && std::ranges::find(pages, id) == pages.end())
         ui_node_set_theme_color(node(id).nativeHandle(), UI_THEME_DIVIDER,
                                 enabled ? (darkUI ? 0x46515e : 0xd2dae3) : (darkUI ? 0x929ea9 : 0x7a8792));
 }
 
+void Desktop::loadLanguage(bool zh)
+{
+    chinese = zh;
+    lang = Json::parse(embeddedText(zh ? L"ZH_CN" : L"EN_US"));
+    static constexpr const char *captions[]{
+#include "view_captions.inc"
+    };
+    for (const auto *key : captions)
+    {
+        const S text = key[0] == 'I' ? iconCaption(t(key + 5)) : t(key + 5);
+        ui_binding_value resource{};
+        resource.kind = UI_VALUE_STRING;
+        resource.string = text.c_str();
+        app.setResource(key, resource);
+    }
+}
+
 void Desktop::translate()
 {
-    bool zh = config.value("zh", PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE);
-    lang = Json::parse(embeddedText(zh ? L"ZH_CN" : L"EN_US"));
+    const bool zh = config.value("zh", chinese);
+    if (zh != chinese)
+        loadLanguage(zh);
     DWORD light = 1, size = 4;
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
@@ -273,34 +275,23 @@ void Desktop::translate()
     const bool dark = theme == 2 || (!theme && !light);
     sunfleck::loadTheme(app, std::format(
         "<Theme Base='Fluent2' Compact='true' Dark='{}'><Resource Key='window_padding' Value='0'/></Theme>", dark));
-    auto caption = [this](const S &key, const S &text) {
-        ui_binding_value resource{};
-        resource.kind = UI_VALUE_STRING;
-        resource.string = text.c_str();
-        app.setResource(key.c_str(), resource);
-    };
-    for (const auto &[key, value] : lang.items())
-    {
-        const auto &text = value.get_ref<const S &>();
-        caption("Text_" + key, text);
-        if (iconButtons.contains(key))
-            caption("Icon_" + key, iconCaption(text));
-    }
-    for (S key : {"overview", "logs", "files", "stats", "inspect"})
-        caption("Tab_" + key, iconCaption("  " + t(key)));
     appearance(dark);
-    view.okCaption = t(form.empty() ? "ok" : form);
+    command_style::apply(*this);
+    view.okCaption = t(form.empty() ? "ok" : form == "run" ? "createRun" : form);
     node("followApp").setValue(followApp);
     node("followContainer").setValue(followContainer);
     node("followProject").setValue(followProject);
-    view.languageCaption = zh ? "简体中文" : "English";
-    view.themeCaption = t(modes.at(theme));
+    node("language").setValue(zh ? 0 : 1);
+    node("theme").setValue(theme);
+    node("auto").setValue(config.value("auto", true));
     view.refreshInterval = std::to_string(config.value("interval", 5));
-    view.autoCaption = config.value("auto", true) ? "✓  " + t("auto") : "○  " + t("auto");
     view.hint = t("note") + "     8080:80/tcp ; 9000:90    ·    KEY=VALUE    ·    data:/data";
-    layout();
-    display();
-    fileRows();
+    if (kind < 4)
+        display();
+    else
+        layout();
+    if (!folder.path.empty())
+        fileRows();
     if (kind == 6)
         projectRows();
     if (tab == "stats")
@@ -308,8 +299,8 @@ void Desktop::translate()
 }
 int Desktop::boundedHeight(int value) const
 {
-    // Leave room for the toolbars, one complete data row and the selection count.
-    const int available = std::max(148, clientHeight - 370);
+    // Reserve the search and command bars, footer, header and at least two data rows.
+    const int available = std::max(148, clientHeight - 250);
     const int minimum = tab == "files" ? (panel ? 364 : 246) : 148;
     return std::clamp(value, std::min(minimum, available), available);
 }
@@ -319,7 +310,7 @@ void Desktop::arrangeWorkspace()
     const bool split = !tab.empty() && !maximized;
     const double size = split ? boundedHeight(detailHeight) : 0;
     if (tab == "stats")
-        node("statsContent").setHeight(std::max(210., maximized ? clientHeight - 228. : size - 68.));
+        node("statsContent").setHeight(std::max(210., maximized ? clientHeight - 207. : size - 64.));
     splitterBounds.reset();
     node("workspace")
         .setGridTracks({{maximized ? UI_GRID_PIXELS : UI_GRID_STAR, maximized ? 0. : 1.},
@@ -330,27 +321,28 @@ void Desktop::arrangeWorkspace()
 
 void Desktop::layout()
 {
-    bool compactNav = config.value("collapsed", false), normal = form.empty(), showDetails = !tab.empty(),
-         file = tab == "files", has = resourceTable().current() != nullptr;
-    node("shell").setGridTracks({{UI_GRID_STAR, 1}},
-                                {{UI_GRID_PIXELS, compactNav ? 66. : 176.}, {UI_GRID_STAR, 1}});
-    for (auto id : pages)
+    const bool compact = compactNav(), normal = form.empty(), showDetails = !tab.empty(), file = tab == "files";
+    node("body").setGridTracks({{UI_GRID_STAR, 1}}, {{UI_GRID_PIXELS, double(navWidth())}, {UI_GRID_STAR, 1}});
+    view.navTipVisibility = visibility(compact);
+    for (const auto &id : pages)
     {
-        node(id).setValue(id == pages[kind]);
-        if (id != "settings" && id != "appLogs")
-            node(id + "Box").setWidth(compactNav ? 48 : 158);
-        node(id + "Glyph").setWidth(compactNav ? 48 : 38);
+        const bool selected = id == pages[kind];
+        node(id).setValue(selected);
+        ui_binding_value marker{};
+        marker.kind = UI_VALUE_ENUM;
+        marker.integer = visibility(selected);
+        node(id + "Mark").setPropertyValue(UI_PROPERTY_VISIBILITY, marker);
     }
-    node("collapseGlyph").setWidth(compactNav ? 48 : 38);
-    view.collapseCaption = iconCaption(compactNav ? "" : "  WSLC Desktop");
-    view.containersCaption = iconCaption(compactNav ? "" : "  " + t("containers"));
-    view.imagesCaption = iconCaption(compactNav ? "" : "  " + t("images"));
-    view.volumesCaption = iconCaption(compactNav ? "" : "  " + t("volumes"));
-    view.networksCaption = iconCaption(compactNav ? "" : "  " + t("networks"));
-    view.appLogsCaption = iconCaption(compactNav ? "" : "  " + t("appLogs"));
-    view.settingsCaption = iconCaption(compactNav ? "" : "  " + t("settings"));
-    view.projectsCaption = iconCaption(compactNav ? "" : "  " + t("projects"));
-    view.windowTitle = t(normal ? pages[kind] : form) + (showDetails && has ? "   /   " + resourceTable().current()->name : "");
+    auto navCaption = [&](const S &id) { return compact ? S{} : iconCaption("    " + t(id)); };
+    view.containersCaption = navCaption("containers");
+    view.imagesCaption = navCaption("images");
+    view.volumesCaption = navCaption("volumes");
+    view.networksCaption = navCaption("networks");
+    view.appLogsCaption = navCaption("appLogs");
+    view.settingsCaption = navCaption("settings");
+    view.projectsCaption = navCaption("projects");
+    view.windowTitle = normal ? t(pages[kind]) : t(form == "run" ? "newContainer" : form);
+    view.searchHint = t(kind == 0 ? "searchContainer" : "searchResource");
     view.resourceWorkspaceVisibility = visibility(normal && kind < 4);
     view.containersVisibility = visibility(kind == 0);
     view.imagesVisibility = visibility(kind == 1);
@@ -365,7 +357,8 @@ void Desktop::layout()
     view.licenseChevron = licensesOpen ? "\ue70e" : "\ue70d";
     view.actionFormVisibility = visibility(!normal);
     view.headerActionsVisibility = visibility(normal && kind != 5);
-    view.primaryCaption = iconCaption(kind == 4 ? t("copy") : t(kind == 0 ? "run" : kind == 1 ? "pull" : "create"));
+    view.primaryCaption = iconCaption(kind == 0 ? t("newContainer") + "…" :
+                                     t(kind == 1 ? "pull" : kind == 4 ? "copy" : "create"));
     view.primaryGlyph = kind == 4 ? "\ue8c8" : kind == 1 ? "\ue896" : "\ue710";
     view.maxGlyph = maximized ? "\ue73f" : "\ue740";
     if (kind == 6)
@@ -373,25 +366,29 @@ void Desktop::layout()
     else
         commands.refreshAvailability();
     view.cancelOperationVisibility = visibility(actions);
-    view.startAndPruneVisibility = visibility(kind < 2);
-    view.startCaption = iconCaption(t(kind == 1 ? "run" : "start"));
-    view.allCaption = (config.value("all", true) ? "✓  " : "○  ") + t("all");
+    updateStatusVersions();
+    view.startCaption = iconCaption(t(kind == 1 ? "runImage" : "start"));
+    command_style::resource(*this);
+    const int workspaceWidth = clientWidth - navWidth();
+    view.showStoppedVisibility = visibility(normal && kind == 0);
+    view.startVisibility = visibility(normal && kind < 2);
+    view.restartVisibility = visibility(normal && kind == 0 && workspaceWidth >= 920);
+    view.terminalVisibility = visibility(normal && kind == 0 && workspaceWidth >= 815);
+    view.tagVisibility = visibility(normal && kind == 1);
+    view.inspectVisibility = visibility(normal && kind > 0 && kind < 4);
+    node("all").setValue(config.value("all", true));
     view.resourceDetailsVisibility = visibility(showDetails);
     view.resourceListVisibility = visibility(!maximized);
     view.detailsSplitterVisibility = visibility(showDetails && !maximized);
     if (dragging && (!normal || !showDetails || maximized))
         endResize();
     arrangeWorkspace();
-    for (auto id : {"overview", "logs", "files", "stats", "raw"})
-    {
-        node(id).setValue(tab == id);
-    }
+    layoutDetails();
     view.detailViewerVisibility = visibility(!file && tab != "stats");
     view.statsPanelVisibility = visibility(tab == "stats");
     view.fileBrowserVisibility = visibility(file);
     view.logControlsVisibility = visibility(tab == "logs");
     view.pauseCaption = t(logging ? "pause" : "resume");
-    view.timestampsCaption = (timeLog ? "✓ " : "") + t("timestamps");
     view.transferListVisibility = visibility(panel);
     view.filePreviewVisibility = visibility(previewOpen);
     node("fileBody")
@@ -401,7 +398,9 @@ void Desktop::layout()
     node("hidden").setValue(config.value("hidden", true));
     node("jobs").setValue(panel);
     const auto count = resourceTable().rows.empty() ? t("empty") : std::to_string(resourceCount) + " " + t("items");
-    view.resourceCountText = count + "     ·     " + t("selected") + " " + std::to_string(resourceTable().selection.size());
+    const auto selected = resourceTable().selection.size();
+    S selection = t("selected") + " " + std::to_string(selected);
+    view.resourceCountText = !selected ? count : workspaceWidth < 980 ? selection : count + "   ·   " + selection;
 }
 
 void Desktop::refresh(bool force, int page)
@@ -486,6 +485,8 @@ void Desktop::display()
                           compose::label(r, compose::projectKey),
                       view.resourceSearch.value()))
             continue;
+        if (!kind)
+            std::get<ContainerRow>(r.data).state = r.running ? "running" : "stopped";
         if (!kind && r.running && stats.contains(r.key))
         {
             auto &j = stats[r.key];
@@ -532,7 +533,7 @@ void Desktop::display()
         detail(tab);
     else if (current && tab == "overview")
     {
-        output = current->raw.dump(2);
+        output = overviewText(*current);
         tickView();
     }
     layout();
@@ -544,8 +545,18 @@ void Desktop::mutate(std::vector<Args> cmds, int page)
     actions = true;
     notice(t("busy"));
     layout();
-    auto finish = [this, page](S failures) {
+    // A restart can finish between two list queries without a visible change of state.
+    const bool restarting = page == 0 && std::ranges::any_of(cmds, [&](const Args &cmd) {
+        return cmd.size() == 3 && cmd[1] == "restart" && cmd[2] == folder.id;
+    });
+    auto finish = [this, page, restarted = restarting ? folder.id : S{}](S failures) {
         actions = false;
+        if (!restarted.empty() && restarted == folder.id)
+        {
+            resetFolder();
+            if (tab == "files")
+                detail("files");
+        }
         layout();
         refresh(true, page);
         if (page != kind && kind < 4)
@@ -586,8 +597,8 @@ void Desktop::enterForm(S name)
     draft = std::move(fields);
     view.targetLabel = t(run || name == "pull" ? "image" : name == "tag" ? "target" : "name");
     view.runFieldsVisibility = visibility(run);
-    view.rmCaption = "○  " + t("rm");
-    view.okCaption = t(name);
+    node("rm").setValue(0);
+    view.okCaption = t(run ? "createRun" : name);
     view.commandPreview = "";
     layout();
 }
@@ -629,19 +640,82 @@ void Desktop::select(bool file, S key, bool ctrl, bool twice, bool menu)
         detail(twice && kind == 0 ? "files" : tab.empty() ? "overview" : tab);
     if (menu)
     {
-        Args options = file        ? Args{"open", "download", "copyName", "copyPath", "reload"}
-                       : kind == 0 ? Args{"overview", "files", "logs", "stats",   "inspect",
-                                          "terminal", "start", "stop", "restart", "remove"}
-                       : kind == 1 ? Args{"inspect", "start", "tag", "remove"}
-                                   : Args{"inspect", "remove"};
+        if (!file)
+        {
+            resourceMenu(true);
+            return;
+        }
+        const Args options{"open", "download", "copyName", "copyPath", "reload"};
         Args labels;
-        for (auto &s : options)
-            labels.push_back(t(s == "start" && kind == 1 ? "run" : s));
-        int i = popup(hwnd, labels);
-        if (i >= 0)
-            action(options[i]);
+        for (const auto &option : options)
+            labels.push_back(t(option));
+        int index = popup(hwnd, labels);
+        if (index >= 0)
+            action(options[index]);
     }
 }
+// Both entry points share selection checks. Session-wide pruning is deliberately
+// available only in the page menu, never in a row's context menu.
+void Desktop::resourceMenu(bool context)
+{
+    Args ids, labels;
+    std::set<int> disabled, checked;
+    auto add = [&](S id, bool available = true, S caption = {}) {
+        if (!available)
+            disabled.insert(int(ids.size()));
+        labels.push_back(caption.empty() ? t(id) : std::move(caption));
+        ids.push_back(std::move(id));
+    };
+    auto group = [&](const S &heading) {
+        if (!ids.empty())
+            add("", false);
+        add(heading, false);
+    };
+    if (!context)
+        group("scopeSelection");
+    if (context)
+    {
+        if (kind == 0)
+            for (auto id : {"overview", "files", "logs", "stats"})
+                add(id);
+        add("inspect", commands.inspect.canExecute());
+        if (kind <= 1)
+            add("start", commands.start.canExecute(), t(kind == 0 ? "start" : "runImage"));
+        if (kind == 1)
+            add("tag", commands.tag.canExecute());
+    }
+    if (kind == 0)
+    {
+        if (context)
+            add("stop", commands.stop.canExecute());
+        if (context || view.restartVisibility.value() != UI_VISIBLE)
+            add("restart", commands.restart.canExecute());
+        if (context || view.terminalVisibility.value() != UI_VISIBLE)
+            add("terminal", commands.terminal.canExecute());
+        add("kill", commands.canRun(false), t("kill") + "…");
+    }
+    const bool mustStop = kind == 0 && commands.canRun(false);
+    add("remove", commands.canRemove(), t(mustStop ? "removeNeedsStop" : "removeSelected"));
+    if (!context && kind < 2)
+    {
+        group("scopeSession");
+        add("prune", !actions, t(kind ? "pruneImages" : "pruneContainers"));
+    }
+    if (!context && kind == 0)
+    {
+        group("scopeColumns");
+        if (showColumn(6))
+            checked.insert(int(ids.size()));
+        add("created", true, t("showCreated"));
+        if (showColumn(7))
+            checked.insert(int(ids.size()));
+        add("id", true, t("showId"));
+    }
+    const int index = popup(hwnd, labels, disabled, checked);
+    if (index >= 0 && !disabled.contains(index))
+        action(ids[index]);
+}
+
 void Desktop::action(S id)
 {
     if (modal())
@@ -687,7 +761,7 @@ void Desktop::action(S id)
     }
     if (id == "collapse")
     {
-        config["collapsed"] = !config.value("collapsed", false);
+        config["collapsed"] = !compactNav();
         updateGridWidths();
         layout();
         return;
@@ -731,11 +805,11 @@ void Desktop::action(S id)
     if (id == "language" || id == "theme" || id == "auto" || id == "save")
     {
         if (id == "language")
-            config["zh"] = t("files") != "文件";
+            config["zh"] = node("language").value() == 0;
         if (id == "theme")
-            config["theme"] = (config.value("theme", 0) + 1) % 3;
+            config["theme"] = int(node("theme").value());
         if (id == "auto")
-            config["auto"] = !config.value("auto", true);
+            config["auto"] = node("auto").value() != 0;
         if (id == "save")
             config["interval"] = std::clamp(std::stoi(view.refreshInterval.value()), 2, 300);
         translate();
@@ -744,6 +818,24 @@ void Desktop::action(S id)
         return;
     }
     auto row = resourceTable().current();
+    if (id == "showJson" && row && tab == "overview")
+    {
+        overviewJson = !overviewJson;
+        node("showJson").setValue(overviewJson);
+        output = overviewText(*row);
+        tickView();
+        return;
+    }
+    if ((id == "created" || id == "id") && !kind)
+    {
+        toggleColumn(id == "created" ? 6 : 7);
+        return;
+    }
+    if (id == "more" && kind < 4)
+    {
+        resourceMenu(false);
+        return;
+    }
     if (id == "primary")
     {
         if (kind == 4)
@@ -771,7 +863,7 @@ void Desktop::action(S id)
     {
         auto &removeAfter = draft.value()->removeAfter;
         removeAfter = !removeAfter;
-        view.rmCaption = (removeAfter ? "✓  " : "○  ") + t("rm");
+        node("rm").setValue(removeAfter);
         return;
     }
     if (id == "ok" || id == "create")
@@ -866,24 +958,37 @@ void Desktop::action(S id)
     }
     if (id == "terminal")
     {
-        if (row && row->running)
+        if (row && row->running && commands.terminal.canExecute())
             cli.terminal(row->target);
         else
-            notice(t("stop"));
+            notice(t("oneRunning"));
         return;
     }
     if (id == "start" || id == "stop" || id == "restart" || id == "kill" || id == "remove")
     {
         std::vector<Args> batch;
-        S summary = t(id) + "?\n";
+        S summary;
         for (auto &r : resourceTable().rows)
             if (!r.target.empty() && resourceTable().selection.containsKey(r.key))
             {
+                if (kind == 0 && id == "remove" && r.running)
+                {
+                    notice(t("removeStopped"), true);
+                    return;
+                }
+                if (kind == 0 && id != "remove" && r.running == (id == "start"))
+                    continue;
                 batch.push_back({resources[kind], id, r.target});
                 summary += "\n" + r.name;
             }
-        if (!batch.empty() && (id == "remove" || id == "kill"))
-            confirm(t("confirm"), summary, t(id), [this, batch, page = kind] { mutate(batch, page); });
+        if (batch.empty())
+            return;
+        if (id == "remove" || id == "kill" || batch.size() != resourceTable().selection.size() ||
+            (maximized && batch.size() > 1))
+        {
+            const S title = t(id) + "   ·   " + std::to_string(batch.size()) + " " + t("items");
+            confirm(title, summary.substr(1), t(id), [this, batch, page = kind] { mutate(batch, page); });
+        }
         else
             mutate(std::move(batch), kind);
         return;
@@ -947,9 +1052,12 @@ void Desktop::action(S id)
     if (id == "upload" || id == "uploadDir" || id == "download")
     {
         bool upload = id != "download";
+        if (!(upload ? commands.canUpload() : commands.canRead()))
+            return;
+        const auto request = navigation;
         auto paths = pick(hwnd, id != "upload", id == "upload",
                           config.value(upload ? "uploadDir" : "downloadDir", ""));
-        if (!paths.empty())
+        if (!paths.empty() && request == navigation)
             transfer(paths, upload);
     }
     if (id == "cancel" || id == "cancelAll")

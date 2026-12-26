@@ -57,12 +57,19 @@ void clipboard(HWND owner, S s)
         GlobalFree(h);
     CloseClipboard();
 }
-int popup(HWND owner, const Args &labels)
+int popup(HWND owner, const Args &labels, const std::set<int> &disabled, const std::set<int> &checked)
 {
     auto m = CreatePopupMenu();
     int i = 0;
     for (auto &label : labels)
-        AppendMenuW(m, MF_STRING, ++i, wide(label).c_str());
+    {
+        UINT flags = label.empty() ? MF_SEPARATOR : MF_STRING;
+        if (disabled.contains(i))
+            flags |= MF_GRAYED;
+        if (checked.contains(i))
+            flags |= MF_CHECKED;
+        AppendMenuW(m, flags, ++i, wide(label).c_str());
+    }
     POINT p{};
     GetCursorPos(&p);
     int index = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, owner, nullptr);

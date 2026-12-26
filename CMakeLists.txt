@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(WslcDesktop VERSION 1.0.3 LANGUAGES C CXX RC)
+project(WslcDesktop VERSION 1.0.4 LANGUAGES C CXX RC)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,9 @@ target_sources(WslcDesktop PRIVATE src/Views/GridInput.cpp src/ViewModels/Table.
 target_link_libraries(WslcDesktop PRIVATE engine comctl32 advapi32 shlwapi)
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
   sunfleck_link_msvc(WslcDesktop STATIC MT)
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  # The locally built Debug SDK exports just the default /MDd library.
+  target_link_libraries(WslcDesktop PRIVATE Sunfleck::sunfleck)
 else()
   sunfleck_link_msvc(WslcDesktop STATIC MD)
 endif()
